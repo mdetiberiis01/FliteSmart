@@ -20,7 +20,9 @@ function dealColor(rating: string | null | undefined): string {
   return DEAL_COLORS[rating ?? ''] ?? '#6b7280';
 }
 
-const TILE_LIGHT = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+// CARTO basemaps require an API key (free tier) — see carto.com/basemaps/apikey
+const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_KEY || '';
+const TILE_LIGHT = `https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`;
 
 function markerDimensions(zoom: number): { size: number; fontSize: number; showPrice: boolean } {
   const rawSize = Math.round(Math.max(16, Math.min(68, zoom * 5.5 - 4)));
@@ -148,8 +150,7 @@ export default function MapInner({ results, origin }: Props) {
       }).setView([20, 0], 2);
 
       L.tileLayer(TILE_LIGHT, {
-        attribution: '©OpenStreetMap ©CartoDB',
-        subdomains: 'abcd',
+        attribution: '© OpenStreetMap contributors, © CARTO',
         maxZoom: 19,
       }).addTo(map);
 
