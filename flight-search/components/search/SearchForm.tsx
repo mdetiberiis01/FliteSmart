@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useSearchForm } from '@/hooks/useSearchForm';
 import { OriginInput } from './OriginInput';
 import { DestinationInput } from './DestinationInput';
-import { DateFlexibilityPicker, flexibilityLabel } from './DateFlexibilityPicker';
+import { DatesMenu } from './DatesMenu';
 import { TripLengthPicker, tripLengthLabel } from './TripLengthPicker';
 import { TripOptionsBar } from './TripOptionsBar';
 
@@ -20,6 +20,9 @@ export function SearchForm({ hook }: Props) {
   const [datesOpen, setDatesOpen] = useState(false);
   const [lengthOpen, setLengthOpen] = useState(false);
   const oneWay = form.tripType === 'oneway';
+  const [oneDate, setOneDate] = useState(
+    oneWay && form.flexibility === 'custom' && Boolean(form.customDateStart) && form.customDateStart === form.customDateEnd
+  );
   // Only an airport can be a starting point, so regions and "anywhere" can't be swapped.
   const canSwap = Boolean(form.origin) && /^[A-Z]{3}$/.test(form.destination);
 
@@ -30,13 +33,22 @@ export function SearchForm({ hook }: Props) {
     updateField('destinationLabel', form.originName || form.origin);
   }
 
+  function submit(e: React.FormEvent) {
+    handleSubmit(e);
+    const datesMissing = form.flexibility === 'custom' && !(form.customDateStart && form.customDateEnd);
+    if (form.origin && form.destination && datesMissing) setDatesOpen(true);
+  }
+
   return (
-    <form onSubmit={handleSubmit} noValidate aria-label="Search flights">
+    <form onSubmit={submit} noValidate aria-label="Search flights">
       <TripOptionsBar
         tripType={form.tripType ?? 'roundtrip'}
         travelers={form.travelers ?? 1}
         cabinClass={form.cabinClass ?? 'economy'}
-        onChange={(field, value) => updateField(field, value as never)}
+        onChange={(field, value) => {
+          updateField(field, value as never);
+          if (value === 'roundtrip') setOneDate(false);
+        }}
       />
 
       <div className={`mt-2 grid gap-2 grid-cols-2 ${oneWay ? 'lg:grid-cols-[1fr_1fr_190px_auto]' : 'lg:grid-cols-[1fr_1fr_170px_130px_auto]'}`}>
@@ -66,32 +78,21 @@ export function SearchForm({ hook }: Props) {
           )}
         </div>
 
-        <Popover open={datesOpen} onOpenChange={setDatesOpen}>
-          <PopoverTrigger className={`search-field text-left ${oneWay ? 'col-span-2 lg:col-span-1' : ''}`}>
-            <span className="min-w-0">
-              <span className="search-label">Leave</span>
-              <span className="block text-[15px] font-medium text-slate-900 truncate">
-                {flexibilityLabel(form.flexibility, form.customDateStart, form.customDateEnd)}
-              </span>
-            </span>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-[min(380px,calc(100vw-2rem))] rounded-lg">
-            <DateFlexibilityPicker
-              value={form.flexibility}
-              customStart={form.customDateStart}
-              customEnd={form.customDateEnd}
-              onChange={(flexibility, start, end) => {
-                updateField('flexibility', flexibility);
-                if (start !== undefined) updateField('customDateStart', start);
-                if (end !== undefined) updateField('customDateEnd', end);
-                if (flexibility !== 'custom') setDatesOpen(false);
-              }}
-            />
-            {form.flexibility === 'custom' && (
-              <button type="button" onClick={() => setDatesOpen(false)} className="btn btn-primary btn-sm w-full mt-3">Done</button>
-            )}
-          </PopoverContent>
-        </Popover>
+        <DatesMenu
+          open={datesOpen}
+          onOpenChange={setDatesOpen}
+          triggerClassName={oneWay ? 'col-span-2 lg:col-span-1' : ''}
+          flexibility={form.flexibility}
+          customStart={form.customDateStart}
+          customEnd={form.customDateEnd}
+          oneDate={oneDate}
+          onOneDateChange={oneWay ? setOneDate : undefined}
+          onChange={(flexibility, start, end) => {
+            updateField('flexibility', flexibility);
+            if (start !== undefined) updateField('customDateStart', start);
+            if (end !== undefined) updateField('customDateEnd', end);
+          }}
+        />
 
         {!oneWay && (
           <Popover open={lengthOpen} onOpenChange={setLengthOpen}>

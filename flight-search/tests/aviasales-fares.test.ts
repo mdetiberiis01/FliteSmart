@@ -139,6 +139,12 @@ describe('searching with both sites', () => {
     expect(paid).toEqual([]);
   });
 
+  it('looks up exactly the one date chosen for a one-way trip', async () => {
+    serve([]);
+    await search({ tripType: 'oneway', customDateStart: '2027-02-11', customDateEnd: '2027-02-11' });
+    expect(paid).toEqual(['2027-02-11']);
+  });
+
   it('uses Google alone for alerts and other cabins, and when Aviasales is down', async () => {
     serve([offer('2027-02-09')]);
     await search({}, { alertDay: 0 });

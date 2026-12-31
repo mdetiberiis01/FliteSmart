@@ -1,6 +1,7 @@
 'use client';
 
 import { SearchParams } from '@/types/search';
+import { DateCalendar } from './DateCalendar';
 
 type Flexibility = SearchParams['flexibility'];
 
@@ -18,61 +19,88 @@ function shortDate(date: string): string {
 }
 
 export function flexibilityLabel(value: string, start?: string, end?: string): string {
-  if (value === 'custom') return start && end ? `${shortDate(start)} – ${shortDate(end)}` : 'Set dates';
+  if (value === 'custom') {
+    if (!start) return 'Set dates';
+    if (start === end) return shortDate(start);
+    return `${shortDate(start)} – ${end ? shortDate(end) : '…'}`;
+  }
   return OPTIONS.find((o) => o.value === value)?.label ?? value;
+}
+
+/** Tells the person what to tap next, or what they have picked. */
+function datePrompt(start: string, end: string, oneDate: boolean): string {
+  if (!start) return oneDate ? 'Pick the day you leave' : 'Pick the earliest day you could leave';
+  if (!end) return 'Now pick the latest day you could leave';
+  return start === end ? `Leaving ${shortDate(start)}` : `Leaving between ${shortDate(start)} and ${shortDate(end)}`;
 }
 
 interface Props {
   value: Flexibility;
   customStart?: string;
   customEnd?: string;
+  /** An empty string clears a date, and undefined leaves it as it is. */
   onChange: (flexibility: Flexibility, start?: string, end?: string) => void;
+  /** Leaving on one exact date. The checkbox only shows when `onOneDateChange` is given. */
+  oneDate?: boolean;
+  onOneDateChange?: (oneDate: boolean) => void;
 }
 
-export function DateFlexibilityPicker({ value, customStart, customEnd, onChange }: Props) {
-  const today = new Date().toLocaleDateString('en-CA');
-  return (
-    <fieldset>
-      <legend className="label">When do you want to leave?</legend>
-      <div className="grid grid-cols-3 gap-2">
-        {OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            aria-pressed={value === opt.value}
-            onClick={() => onChange(opt.value)}
-            className="choice h-auto py-2 text-left"
-          >
-            <span className="block">{opt.label}</span>
-            <span className="block text-xs font-normal text-slate-500">{opt.detail}</span>
-          </button>
-        ))}
-      </div>
+export function DateFlexibilityPicker({ value, customStart, customEnd, onChange, oneDate = false, onOneDateChange }: Props) {
+  const start = customStart?.slice(0, 10) ?? '';
+  const end = customEnd?.slice(0, 10) ?? '';
+  const custom = value === 'custom';
 
-      {value === 'custom' && (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <label>
-            <span className="label">Earliest</span>
-            <input
-              type="date"
-              min={today}
-              value={customStart || ''}
-              onChange={(e) => onChange('custom', e.target.value, customEnd && customEnd < e.target.value ? e.target.value : customEnd)}
-              className="field px-3"
-            />
-          </label>
-          <label>
-            <span className="label">Latest</span>
-            <input
-              type="date"
-              min={customStart || today}
-              value={customEnd || ''}
-              onChange={(e) => onChange('custom', customStart, e.target.value)}
-              className="field px-3"
-            />
-          </label>
+  function toggleOneDate(checked: boolean) {
+    onOneDateChange?.(checked);
+    // One date is a range that starts and ends on the same day. Going back to a range asks for its end.
+    onChange('custom', start, checked ? start : '');
+  }
+
+  return (
+    <fieldset className="@container min-w-0">
+      <legend className="label">When do you want to leave?</legend>
+      <div className={custom ? 'grid gap-4 @lg:grid-cols-[190px_1fr] @lg:gap-6' : ''}>
+        <div>
+          <div className={`grid grid-cols-3 gap-2 ${custom ? '@lg:grid-cols-1' : ''}`}>
+            {OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={value === opt.value}
+                onClick={() => {
+                  if (opt.value !== 'custom') onOneDateChange?.(false);
+                  onChange(opt.value);
+                }}
+                className={`choice h-auto min-h-10 text-left ${custom ? 'py-1' : 'py-2'}`}
+              >
+                <span className="block">{opt.label}</span>
+                {/* Makes room for the calendar on a phone. */}
+                <span className={`text-xs font-normal text-slate-500 ${custom ? 'hidden @lg:block' : 'block'}`}>
+                  {opt.value === 'custom' && oneDate ? 'One date' : opt.detail}
+                </span>
+              </button>
+            ))}
+          </div>
+          {onOneDateChange && (
+            <label className="mt-2 -mb-2 flex items-center gap-2.5 min-h-11 text-[15px] text-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={oneDate}
+                onChange={(e) => toggleOneDate(e.target.checked)}
+                className="w-5 h-5 shrink-0 accent-brand"
+              />
+              Leave on one date
+            </label>
+          )}
         </div>
-      )}
+
+        {custom && (
+          <div>
+            <p role="status" className="mb-1 text-[15px] font-semibold text-navy">{datePrompt(start, end, oneDate)}</p>
+            <DateCalendar start={start} end={end} oneDate={oneDate} onChange={(d) => onChange('custom', d.start, d.end)} />
+          </div>
+        )}
+      </div>
     </fieldset>
   );
 }

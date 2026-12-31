@@ -7,7 +7,7 @@ import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
 import { OriginInput } from '@/components/search/OriginInput';
 import { DestinationInput } from '@/components/search/DestinationInput';
-import { DateFlexibilityPicker } from '@/components/search/DateFlexibilityPicker';
+import { DateFlexibilityPicker, flexibilityLabel } from '@/components/search/DateFlexibilityPicker';
 import { TripLengthPicker } from '@/components/search/TripLengthPicker';
 import { useAuth } from '@/lib/auth-context';
 import { signIn } from '@/lib/supabase/auth';
@@ -17,11 +17,6 @@ type Step = 'form' | 'auth' | 'pending' | 'success';
 type AuthMode = 'signin' | 'signup';
 type Flexibility = SearchParams['flexibility'];
 type Status = 'idle' | 'submitting' | 'error';
-
-function flexLabel(f: Flexibility, start?: string, end?: string): string {
-  if (f === 'custom' && start && end) return `${start} – ${end}`;
-  return { anytime: 'Anytime', spring: 'Spring', summer: 'Summer', fall: 'Fall', winter: 'Winter', custom: 'Custom' }[f] ?? f;
-}
 
 export default function AlertsPage() {
   const router = useRouter();
@@ -57,6 +52,7 @@ export default function AlertsPage() {
     e.preventDefault();
     if (!origin) { setFormError('Please enter a departure airport.'); return; }
     if (!destination) { setFormError('Please enter a destination.'); return; }
+    if (flexibility === 'custom' && !(customDateStart && customDateEnd)) { setFormError('Please pick your earliest and latest dates.'); return; }
     if (!maxPrice || Number(maxPrice) <= 0) { setFormError('Please enter a max price.'); return; }
     setFormError('');
     setStep('auth');
@@ -222,7 +218,7 @@ export default function AlertsPage() {
                 <div className="mb-6 bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                   <span className="font-medium text-slate-900">{originName || origin} → <span className="capitalize">{destination}</span></span>
                   <span className="text-slate-600">·</span>
-                  <span className="text-slate-600">{flexLabel(flexibility, customDateStart, customDateEnd)}</span>
+                  <span className="text-slate-600">{flexibilityLabel(flexibility, customDateStart, customDateEnd)}</span>
                   <span className="text-slate-600">·</span>
                   <span className="text-slate-600">{tripDays} days</span>
                   <span className="text-slate-600">·</span>
