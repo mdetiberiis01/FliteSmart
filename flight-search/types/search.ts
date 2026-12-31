@@ -60,6 +60,8 @@ export interface SearchResult extends FlightLeg {
   departureToken?: string;
   bookingUrl?: string;
   bookingToken?: string;
+  /** Names the Aviasales ticket this price is for. See readTicket. */
+  aviasalesTicket?: string;
   historicalLow: number | null;
   avg12m: number | null;
   dealRating: 'great' | 'good' | 'fair' | 'above-average' | 'unknown';

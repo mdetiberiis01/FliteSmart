@@ -169,7 +169,7 @@ describe('when a provider fails', () => {
     serve((url) => url.searchParams.get('outbound_date')! < '2027-06' ? json({ best_flights: [itinerary()] }) : new Promise(() => {}));
     const { orchestrateSearch } = await import('@/lib/search/orchestrator');
     const onCoverage = vi.fn();
-    const pending = orchestrateSearch({ ...search, flexibility: 'anytime' }, undefined, undefined, { onCoverage });
+    const pending = orchestrateSearch({ ...search, flexibility: 'anytime' }, undefined, { onCoverage });
     await vi.advanceTimersByTimeAsync(50_000);
     expect((await pending).length).toBeGreaterThan(0);
     expect(onCoverage.mock.calls[0][0].checked).toBeLessThan(18);

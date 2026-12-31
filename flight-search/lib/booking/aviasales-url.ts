@@ -22,9 +22,10 @@ function dayMonth(date: string): string | null {
 
 /**
  * The Aviasales results page for a search, or null when their link format can't express it.
+ * With a ticket, that ticket opens on top of the results. Check it with `ticketFits` first.
  * Format: https://support.travelpayouts.com/hc/en-us/articles/5711895629714
  */
-export function aviasalesSearchUrl(search: FlightSearch, now = new Date()): string | null {
+export function aviasalesSearchUrl(search: FlightSearch, ticket?: string, now = new Date()): string | null {
   const { origin, destination, departureDate, returnDate, cabinClass = 'economy', travelers = 1 } = search;
   if (!/^[A-Z]{3}$/.test(origin) || !/^[A-Z]{3}$/.test(destination) || origin === destination) return null;
   if (!Number.isInteger(travelers) || travelers < 1 || travelers > 9) return null;
@@ -40,5 +41,5 @@ export function aviasalesSearchUrl(search: FlightSearch, now = new Date()): stri
   const latest = new Date(now.getTime() + 360 * DAY_MS).toISOString().slice(0, 10);
   if (departureDate < today || (returnDate ?? departureDate) > latest) return null;
 
-  return `https://www.aviasales.com/search/${origin}${depart}${destination}${back}${CABIN[cabinClass]}${travelers}`;
+  return `https://www.aviasales.com/search/${origin}${depart}${destination}${back}${CABIN[cabinClass]}${travelers}${ticket ? `?t=${ticket}` : ''}`;
 }

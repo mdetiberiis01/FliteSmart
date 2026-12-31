@@ -90,11 +90,11 @@ export async function GET(req: NextRequest) {
   const avToken = process.env.AVIASALES_TOKEN ?? '';
   if (avToken) {
     try {
-      const { searchFlightsAviasales } = await import('@/lib/aviasales/flight-search');
-      const r = await searchFlightsAviasales(from, to, dep, ret);
+      const { findAviasalesFares } = await import('@/lib/aviasales/flight-search');
+      const fares = await findAviasalesFares(from, to, dep.slice(0, 7), 7);
       results.aviasales = {
-        count: r.flights.length,
-        firstPrice: r.flights[0]?.price ?? null,
+        count: fares.length,
+        firstPrice: fares[0]?.price ?? null,
       };
     } catch (e) {
       results.aviasales = { error: String(e) };

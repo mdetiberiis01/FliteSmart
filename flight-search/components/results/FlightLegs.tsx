@@ -94,7 +94,7 @@ function Leg({ date, from, to, leg }: { date?: string; from: string; to: string;
             {times && dayOffset ? <sup className="ml-0.5 text-xs font-medium text-slate-600">+{dayOffset}</sup> : null}
           </p>
           <p className="text-[13px] leading-5 text-slate-600 truncate">
-            {times ? `${formatLegDate(date)} · ` : ''}{leg.airline}
+            {[times && formatLegDate(date), leg.airline].filter(Boolean).join(' · ')}
           </p>
         </div>
         <div className="text-right sm:text-left">

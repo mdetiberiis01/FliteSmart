@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ticketFits } from '@/lib/booking/aviasales-ticket';
 import { aviasalesSearchUrl, type FlightSearch } from '@/lib/booking/aviasales-url';
 import { googleFlightsUrl } from '@/lib/booking/google-flights-url';
 import { hasBookingPartner, type BookingPlacement } from '@/lib/booking/booking-link';
 import { createPartnerLink } from '@/lib/booking/partner-link';
 
-const PLACEMENTS: BookingPlacement[] = ['results', 'saved', 'alert_email'];
+const PLACEMENTS: BookingPlacement[] = ['results', 'saved', 'home', 'alert_email'];
 
 /**
  * Sends a booking click to the partner. The destination is always built here from the
- * search details, never taken from the request, so this can't redirect to other sites.
+ * search details, never taken from the request, so this can't redirect to other sites. A ticket
+ * is used only if it has the expected form and matches the route and dates.
  */
 export async function GET(req: NextRequest) {
   const query = req.nextUrl.searchParams;
@@ -22,7 +24,8 @@ export async function GET(req: NextRequest) {
   };
   const place = PLACEMENTS.find((p) => p === query.get('place')) ?? 'results';
 
-  const partnerPage = aviasalesSearchUrl(search);
+  const ticket = query.get('ticket') ?? '';
+  const partnerPage = aviasalesSearchUrl(search, ticketFits(ticket, search) ? ticket : undefined);
   if (!partnerPage) {
     // For example an alert email opened after the flight has left.
     return redirect(new URL('/', req.nextUrl.origin).toString());

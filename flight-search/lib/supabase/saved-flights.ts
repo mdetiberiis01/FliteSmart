@@ -9,6 +9,7 @@ export type SavedDetails = Pick<
   | 'destinationCity' | 'destinationCountry' | 'currency' | 'airline' | 'airlineCode' | 'stops'
   | 'layovers' | 'layoverDurations' | 'duration' | 'departureTime' | 'arrivalTime' | 'arrivalDayOffset'
   | 'departureHour' | 'arrivalHour' | 'returnLeg' | 'segments' | 'bookingUrl'
+  | 'aviasalesTicket'
 >;
 
 export interface NewSavedFlight {
@@ -68,6 +69,8 @@ export function toSavedFlight(result: SearchResult, options: SaveOptions = {}): 
       returnLeg: returnDate ? result.returnLeg : undefined,
       segments: result.segments,
       bookingUrl: result.bookingUrl,
+      // Opens the ticket the saved price is for. Google prices have none, and open Google Flights.
+      aviasalesTicket: result.aviasalesTicket,
     },
   };
 }

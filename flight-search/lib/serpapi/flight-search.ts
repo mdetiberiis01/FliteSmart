@@ -16,6 +16,7 @@ export interface FlightResult extends FlightLeg {
   departureToken?: string;
   bookingUrl?: string;
   bookingToken?: string;
+  aviasalesTicket?: string;
   seenAt?: string; // when Google Flights was checked; reused responses keep their original time
   origin?: string;
   destination?: string;

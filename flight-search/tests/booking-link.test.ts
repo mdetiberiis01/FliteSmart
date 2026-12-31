@@ -14,6 +14,11 @@ beforeEach(() => {
   return () => vi.useRealTimers();
 });
 
+const epoch = (time: string) => Date.parse(`${time}:00Z`) / 1000;
+// JFK 19:25 to LHR 11:50 through Keflavik, then back through Lisbon.
+const TICKET = `TP${epoch('2027-03-12T19:25')}${epoch('2027-03-13T11:50')}000745JFKKEFLHR`
+  + `${epoch('2027-03-19T08:15')}${epoch('2027-03-19T20:05')}000950LHRLISJFK_${'a1'.repeat(16)}_47762`;
+
 function turnOnPartner() {
   vi.stubEnv('BOOKING_PARTNER', 'aviasales');
   vi.stubEnv('AVIASALES_TOKEN', 'token');
@@ -105,9 +110,19 @@ describe('getBookingLinks', () => {
     expect(links.compare).toEqual(partner);
   });
 
-  it('opens the partner for a price that came from the partner', () => {
+  it('opens the same ticket on Aviasales for a price that came from there', () => {
+    const priced = { ...flight, aviasalesTicket: TICKET };
+    const page = `https://www.aviasales.com/search/JFK1203LHR19032?t=${TICKET}`;
+    expect(getBookingLinks(priced, 'economy', 2)).toEqual({ main: { url: page, siteName: 'Aviasales', isPartner: false }, compare: null });
     turnOnPartner();
-    expect(getBookingLinks({ ...flight, dataSource: 'aviasales' }, 'business', 2, 'saved')).toEqual({ main: partner, compare: null });
+    const { main, compare } = getBookingLinks(priced, 'economy', 2, 'home');
+    expect(main).toMatchObject({ siteName: 'Aviasales', isPartner: true });
+    expect(Object.fromEntries(new URL(main.url, 'http://x').searchParams)).toMatchObject({ ticket: TICKET, place: 'home', adults: '2' });
+    expect(compare).toBeNull();
+  });
+
+  it('ignores a ticket for another trip', () => {
+    expect(getBookingLinks({ ...flight, returnDate: '2027-03-20', aviasalesTicket: TICKET }).main.siteName).toBe('Google Flights');
   });
 
   it('has no partner link for a search the partner cannot express', () => {
@@ -141,6 +156,17 @@ describe('GET /api/book', () => {
     });
     expect(await go()).toBe(PARTNER_URL);
     expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a ticket that matches the trip, and drops anything else', async () => {
+    turnOnPartner();
+    const page = 'https://www.aviasales.com/search/JFK1203LHR19031';
+    const down = () => Promise.reject(new Error('timeout'));
+    expect((await open(`${path}&ticket=${TICKET}`, down)).location).toBe(`${page}?t=${TICKET}`);
+    for (const bad of [TICKET.replaceAll('JFK', 'EWR'), `${TICKET}%26x=1`, 'https://evil.example', '%0d%0aX: 1']) {
+      expect((await open(`${path}&ticket=${bad}`, down)).location).toBe(page);
+    }
+    expect((await open(`${path.replace('economy', 'business')}&ticket=${TICKET}`, down)).location).not.toContain('t=');
   });
 
   it.each([

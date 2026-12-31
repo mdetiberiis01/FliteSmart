@@ -49,9 +49,9 @@ describe('paid lookups per search', () => {
   it('uses 3 for a daily alert check, and different dates the next day', async () => {
     const { calls, orchestrateSearch } = await setup();
     const params = { ...anytime, destination: 'LHR' };
-    await orchestrateSearch(params, undefined, undefined, { alertDay: 0 });
+    await orchestrateSearch(params, undefined, { alertDay: 0 });
     expect(calls).toHaveLength(3);
-    await orchestrateSearch(params, undefined, undefined, { alertDay: 1 });
+    await orchestrateSearch(params, undefined, { alertDay: 1 });
     expect(new Set(calls.map((c) => c.url.searchParams.get('outbound_date'))).size).toBe(6);
   });
 
@@ -75,7 +75,7 @@ describe('paid lookups per search', () => {
 
   it('always fetches current prices for alert checks', async () => {
     const { calls, orchestrateSearch } = await setup();
-    await orchestrateSearch({ ...anytime, destination: 'LHR' }, undefined, undefined, { alertDay: 0 });
+    await orchestrateSearch({ ...anytime, destination: 'LHR' }, undefined, { alertDay: 0 });
     expect(calls.every((c) => c.init?.cache === 'no-store' && !c.init.next)).toBe(true);
   });
 });

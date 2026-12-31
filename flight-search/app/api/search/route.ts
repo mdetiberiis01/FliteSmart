@@ -16,12 +16,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const userIp =
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-      request.headers.get('x-real-ip') ??
-      '127.0.0.1';
     let coverage: SearchCoverage | undefined;
-    const results = await orchestrateSearch(body, userIp, undefined, { onCoverage: (c) => { coverage = c; } });
+    const results = await orchestrateSearch(body, undefined, { onCoverage: (c) => { coverage = c; } });
     if (results.length === 0 && coverage?.checked === 0) {
       return NextResponse.json({ error: PROVIDERS_DOWN_MESSAGE }, { status: 503 });
     }

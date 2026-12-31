@@ -21,28 +21,17 @@ export function generateSearchDates(
   customDateEnd?: string,
   intervalDays = 7
 ): string[] {
-  const ranges = getDateRanges(flexibility, customDateStart, customDateEnd);
-  if (!ranges.length) return [];
-
-  // Custom dates are searched exactly as chosen. Their ranges are whole months, so they
-  // would otherwise include days the person cannot travel. A database may return them as
-  // timestamps, so only the date part is used.
-  const isCustom = flexibility === 'custom' && !!customDateStart && !!customDateEnd;
-  const rangeStart = new Date((isCustom ? customDateStart.slice(0, 10) : ranges[0].start) + 'T00:00:00');
-  const rangeEnd = new Date((isCustom ? customDateEnd.slice(0, 10) : ranges[ranges.length - 1].end) + 'T00:00:00');
-
-  // Must be at least 3 days out
-  const earliest = new Date();
-  earliest.setHours(0, 0, 0, 0);
-  earliest.setDate(earliest.getDate() + 3);
-  const start = new Date(Math.max(rangeStart.getTime(), earliest.getTime()));
+  const window = getSearchWindow(flexibility, customDateStart, customDateEnd);
+  if (!window) return [];
+  const start = new Date(window.start + 'T00:00:00');
+  const rangeEnd = new Date(window.end + 'T00:00:00');
 
   // Snap forward to nearest Tuesday (day 2)
   const daysUntilTue = (2 - start.getDay() + 7) % 7;
   const tuesday = new Date(start);
-  tuesday.setDate(start.getDate() + (daysUntilTue === 0 && !isCustom ? 7 : daysUntilTue));
+  tuesday.setDate(start.getDate() + (daysUntilTue === 0 && !window.isCustom ? 7 : daysUntilTue));
   // A short custom window may hold no Tuesday, so fall back to its first day
-  if (!isCustom || tuesday <= rangeEnd) start.setTime(tuesday.getTime());
+  if (!window.isCustom || tuesday <= rangeEnd) start.setTime(tuesday.getTime());
 
   const dates: string[] = [];
   const cur = new Date(start);
@@ -51,6 +40,30 @@ export function generateSearchDates(
     cur.setDate(cur.getDate() + intervalDays);
   }
   return dates;
+}
+
+/** The first and last day someone could leave, or null when there are no dates to search. */
+export function getSearchWindow(
+  flexibility: string,
+  customDateStart?: string,
+  customDateEnd?: string
+): { start: string; end: string; isCustom: boolean } | null {
+  const ranges = getDateRanges(flexibility, customDateStart, customDateEnd);
+  if (!ranges.length) return null;
+
+  // Custom dates are searched exactly as chosen. Their ranges are whole months, so they
+  // would otherwise include days the person cannot travel. A database may return them as
+  // timestamps, so only the date part is used.
+  const isCustom = flexibility === 'custom' && !!customDateStart && !!customDateEnd;
+  const start = isCustom ? customDateStart.slice(0, 10) : ranges[0].start;
+  const end = isCustom ? customDateEnd.slice(0, 10) : ranges[ranges.length - 1].end;
+
+  // Must be at least 3 days out
+  const earliest = new Date();
+  earliest.setHours(0, 0, 0, 0);
+  earliest.setDate(earliest.getDate() + 3);
+  const earliestDate = earliest.toISOString().split('T')[0];
+  return { start: start > earliestDate ? start : earliestDate, end, isCustom };
 }
 
 export function getDateRanges(

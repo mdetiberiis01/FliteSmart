@@ -35,6 +35,11 @@ describe('saved flights', () => {
     expect(toSavedFlight(known, { tripType: 'oneway' }).details.returnLeg).toBeUndefined();
   });
 
+  it('keep the ticket an Aviasales price is for', () => {
+    const bought = { ...result, aviasalesTicket: 'ticket' };
+    expect(toSearchResult({ ...saved(), ...toSavedFlight(bought) }).aviasalesTicket).toBe('ticket');
+  });
+
   it('check the price of one date only', () => {
     expect(query(priceCheckHref(saved(), now))).toMatchObject({
       flexibility: 'custom', customDateStart: '2027-03-02', customDateEnd: '2027-03-02', tripDays: '10',

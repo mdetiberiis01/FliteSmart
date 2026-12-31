@@ -72,14 +72,15 @@ export default function Home() {
     }
 
     // Go straight to this exact fare
-    if (dest.bookingUrl) {
+    if (dest.bookingUrl || dest.aviasalesTicket) {
       const { main } = getBookingLinks({
         origin,
         destination: dest.destinationCode ?? '',
         departureDate: dest.departureDate ?? '',
         returnDate: dest.returnDate,
         segments: dest.segments,
-      });
+        aviasalesTicket: dest.aviasalesTicket,
+      }, 'economy', 1, 'home');
       window.open(main.url, '_blank', 'noopener,noreferrer');
       return;
     }
