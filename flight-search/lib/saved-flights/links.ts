@@ -47,6 +47,7 @@ export function alertHref(flight: SavedFlight, now = new Date()): string | null 
     customDateStart: flight.departure_date,
     customDateEnd: flight.departure_date,
     tripDays: String(tripDays(flight)),
-    maxPrice: String(Math.floor(flight.price)),
+    // A dollar less than the saved price, so the same price does not trigger an email
+    maxPrice: String(Math.max(1, Math.ceil(flight.price) - 1)),
   });
 }

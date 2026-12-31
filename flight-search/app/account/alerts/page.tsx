@@ -140,7 +140,7 @@ function AlertCard({
     alert.trip_days ? tripLengthLabel(alert.trip_days) : null,
   ].filter(Boolean).join(' · ');
   const activity = [
-    alert.last_checked_at ? `Checked ${day(alert.last_checked_at)}` : alert.is_active && !passed ? 'First check within a day' : null,
+    alert.last_checked_at ? `Checked ${day(alert.last_checked_at)}` : alert.last_checked_at === null ? 'Not checked yet' : null,
     alert.last_seen_price ? `best price ${formatPrice(Number(alert.last_seen_price))}` : null,
     alert.last_alerted_at ? `last emailed ${day(alert.last_alerted_at)}` : null,
   ].filter(Boolean).join(' · ');

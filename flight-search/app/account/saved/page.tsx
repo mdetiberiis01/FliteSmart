@@ -168,7 +168,10 @@ function SavedCard({ flight, onRemove, departed = false }: {
             {formatPrice(flight.price, result.currency)}
           </p>
           <p className="text-[13px] leading-5 text-slate-600">
-            per person, saved {new Date(flight.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            per person
+          </p>
+          <p className="text-[13px] leading-5 text-slate-600">
+            Saved {new Date(flight.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
           </p>
           <p className="mt-2 text-[13px] leading-5 text-slate-600">{details}</p>
         </div>
