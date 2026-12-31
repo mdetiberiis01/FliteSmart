@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { orchestrateSearch } from '@/lib/search/orchestrator';
+import { orchestrateSearch, SearchCoverage } from '@/lib/search/orchestrator';
+import { PROVIDERS_DOWN_MESSAGE, SEARCH_ERROR_MESSAGE } from '@/lib/search/messages';
 import type { SearchParams } from '@/types/search';
 
 export const maxDuration = 60;
@@ -25,10 +26,19 @@ export async function POST(req: NextRequest) {
       };
 
       try {
-        await orchestrateSearch(params, userIp, (batch) => send({ results: batch }));
-        send({ done: true });
+        let coverage: SearchCoverage | undefined;
+        const results = await orchestrateSearch(params, userIp, (batch) => send({ results: batch }), {
+          onCoverage: (c) => { coverage = c; },
+        });
+        const incomplete = coverage !== undefined && coverage.checked < coverage.planned;
+        if (incomplete && coverage?.checked === 0 && results.length === 0) {
+          send({ error: PROVIDERS_DOWN_MESSAGE });
+        } else {
+          send(incomplete ? { done: true, incomplete: true } : { done: true });
+        }
       } catch (err) {
-        send({ error: String(err) });
+        console.error('[search/stream]', err);
+        send({ error: SEARCH_ERROR_MESSAGE });
       } finally {
         controller.close();
       }
