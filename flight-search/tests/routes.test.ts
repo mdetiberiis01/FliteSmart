@@ -46,13 +46,15 @@ describe('diagnostic routes', () => {
     const debug = await import('@/app/api/debug/route');
     const providers = await import('@/app/api/providers/route');
     const mockMode = await import('@/app/api/mock-mode/route');
+    const history = await import('@/app/api/price-history/route');
     const responses = [
+      await history.GET(new NextRequest('http://x/api/price-history?origin=JFK&destination=LHR')),
       await debug.GET(new NextRequest('http://x/api/debug')),
       await providers.GET(),
       await mockMode.GET(),
       await mockMode.POST(new Request('http://x/api/mock-mode', { method: 'POST', body: '{"enabled":true}' })),
     ];
-    expect(responses.map((r) => r.status)).toEqual([404, 404, 404, 404]);
+    expect(responses.map((r) => r.status)).toEqual([404, 404, 404, 404, 404]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

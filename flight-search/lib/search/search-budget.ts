@@ -38,13 +38,14 @@ export function spreadDates(dates: string[], max: number): string[] {
 }
 
 /**
- * Picks the dates to check on a given day. Consecutive days take consecutive,
- * non-overlapping slices, so every date is covered once per cycle.
+ * Picks the dates to check on a given day. Every date is covered once per cycle. Each
+ * cycle starts one slice later, so an alert that only runs every other day (after an
+ * email, the next day is skipped) still reaches all of its dates.
  */
 export function rotateDates(dates: string[], perDay: number, dayNumber: number): string[] {
   if (dates.length <= perDay) return dates;
   const slices = Math.ceil(dates.length / perDay);
-  const start = (dayNumber % slices) * perDay;
+  const start = ((dayNumber + Math.floor(dayNumber / slices)) % slices) * perDay;
   return dates.slice(start, start + perDay);
 }
 

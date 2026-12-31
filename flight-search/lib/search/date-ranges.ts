@@ -66,7 +66,7 @@ export function getDateRanges(
     const end = new Date(customEnd);
     const ranges: DateRange[] = [];
 
-    let current = new Date(start.getFullYear(), start.getMonth(), 1);
+    const current = new Date(start.getFullYear(), start.getMonth(), 1);
     while (current <= end) {
       const year = current.getFullYear();
       const month = current.getMonth() + 1;

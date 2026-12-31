@@ -81,17 +81,17 @@ export default function AccountPage() {
     : null;
 
   return (
-    <AccountShell title={loading ? '' : (name ? `Hey, ${name.split(' ')[0]}` : 'Account Info')}>
+    <AccountShell title={loading ? '' : 'Account details'}>
       {loading ? (
         <div className="space-y-3">
-          {[1, 2].map((i) => <div key={i} className="h-24 bg-white border border-slate-200 rounded-2xl animate-pulse" />)}
+          {[1, 2].map((i) => <div key={i} className="h-24 bg-white border border-slate-200 rounded-xl animate-pulse" />)}
         </div>
       ) : (
       <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+          <div className="panel p-6 md:p-8">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="text-slate-400 mb-1">Name</p>
+                <p className="text-slate-600 mb-1">Name</p>
                 {editingName ? (
                   <div className="flex items-center gap-2">
                     <input
@@ -113,7 +113,7 @@ export default function AccountPage() {
                     </button>
                     <button
                       onClick={() => setEditingName(false)}
-                      className="text-xs text-slate-400 hover:text-slate-600 transition"
+                      className="text-xs text-slate-600 hover:text-slate-600 transition"
                     >
                       Cancel
                     </button>
@@ -121,11 +121,11 @@ export default function AccountPage() {
                 ) : (
                   <div className="flex items-center gap-2">
                     <p className="text-slate-900 font-medium">
-                      {name || '—'}{nameSaved && <span className="ml-2 text-green-500 text-xs">Saved ✓</span>}
+                      {name || '—'}{nameSaved && <span className="ml-2 text-green-500 text-xs">Saved</span>}
                     </p>
                     <button
                       onClick={() => { setNameValue(name || ''); setEditingName(true); }}
-                      className="text-xs text-slate-400 hover:text-slate-600 transition"
+                      className="text-xs text-slate-600 hover:text-slate-600 transition"
                     >
                       Edit
                     </button>
@@ -133,25 +133,21 @@ export default function AccountPage() {
                 )}
               </div>
               <div>
-                <p className="text-slate-400 mb-1">Email</p>
+                <p className="text-slate-600 mb-1">Email</p>
                 <p className="text-slate-900 font-medium">{user?.email}</p>
               </div>
               {memberSince && (
                 <div>
-                  <p className="text-slate-400 mb-1">Member since</p>
+                  <p className="text-slate-600 mb-1">Member since</p>
                   <p className="text-slate-900 font-medium">{memberSince}</p>
                 </div>
               )}
-              <div>
-                <p className="text-slate-400 mb-1">User ID</p>
-                <p className="text-slate-500 font-mono text-xs truncate">{user?.id}</p>
-              </div>
             </div>
 
             {/* Home airport */}
             <div className="border-t border-slate-200 pt-5">
               <p className="text-sm font-medium text-slate-900 mb-1">Home airport</p>
-              <p className="text-xs text-slate-400 mb-3">
+              <p className="text-xs text-slate-600 mb-3">
                 Used as the default departure airport across FliteSmart.
               </p>
               <div className="flex items-end gap-3">
@@ -169,9 +165,9 @@ export default function AccountPage() {
                 <button
                   onClick={handleSaveAirport}
                   disabled={!homeAirport || savingAirport}
-                  className="shrink-0 px-4 py-3 rounded-xl bg-brand text-white text-sm font-medium hover:bg-brand-dark disabled:opacity-40 transition"
+                  className="btn btn-primary"
                 >
-                  {savingAirport ? 'Saving…' : airportSaved ? 'Saved ✓' : 'Save'}
+                  {savingAirport ? 'Saving…' : airportSaved ? 'Saved' : 'Save'}
                 </button>
               </div>
             </div>
