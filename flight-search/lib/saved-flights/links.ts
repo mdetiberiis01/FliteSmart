@@ -1,8 +1,8 @@
 import type { SavedFlight } from '@/lib/supabase/saved-flights';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Search looks no closer than 3 days ahead; one more day allows for time zones. */
-const MIN_DAYS_AHEAD = 4;
+/** Alerts are checked once a day, so a trip sooner than this is not worth one. */
+const MIN_ALERT_DAYS_AHEAD = 4;
 
 const toTime = (date: string) => Date.parse(date + 'T00:00:00Z');
 
@@ -19,9 +19,9 @@ function tripDays(flight: SavedFlight): number {
   return Math.max(1, Math.round((toTime(flight.return_date) - toTime(flight.departure_date)) / DAY_MS));
 }
 
-/** Searches only this flight's date, which costs one paid lookup. Null when it is too soon to search. */
+/** Searches only this flight's date, which costs one paid lookup. Null once it has departed. */
 export function priceCheckHref(flight: SavedFlight, now = new Date()): string | null {
-  if (toTime(flight.departure_date) - toTime(localDate(now)) < MIN_DAYS_AHEAD * DAY_MS) return null;
+  if (hasDeparted(flight, now)) return null;
   return '/results?' + new URLSearchParams({
     origin: flight.origin,
     destination: flight.destination,
@@ -38,7 +38,8 @@ export function priceCheckHref(flight: SavedFlight, now = new Date()): string | 
 
 /** Opens a new alert filled in with this trip. Alerts only cover economy round trips. */
 export function alertHref(flight: SavedFlight, now = new Date()): string | null {
-  if (!flight.return_date || flight.cabin_class !== 'economy' || !priceCheckHref(flight, now)) return null;
+  if (!flight.return_date || flight.cabin_class !== 'economy') return null;
+  if (toTime(flight.departure_date) - toTime(localDate(now)) < MIN_ALERT_DAYS_AHEAD * DAY_MS) return null;
   return '/account/add-alert?' + new URLSearchParams({
     origin: flight.origin,
     destination: flight.destination,

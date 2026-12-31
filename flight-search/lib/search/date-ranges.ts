@@ -42,6 +42,11 @@ export function generateSearchDates(
   return dates;
 }
 
+/** True when someone chose one exact day to leave, so no other day will do. */
+export function isExactDate(flexibility: string, customDateStart?: string, customDateEnd?: string): boolean {
+  return flexibility === 'custom' && !!customDateStart && customDateStart.slice(0, 10) === customDateEnd?.slice(0, 10);
+}
+
 /** The first and last day someone could leave, or null when there are no dates to search. */
 export function getSearchWindow(
   flexibility: string,
@@ -60,7 +65,7 @@ export function getSearchWindow(
 
   // Must be at least 3 days out, unless one exact date was chosen: that date is what they asked
   // for. The server's clock is UTC, where it can already be tomorrow for them, hence yesterday.
-  const lead = isCustom && start === end ? daysFromToday(-1) : daysFromToday(3);
+  const lead = isExactDate(flexibility, customDateStart, customDateEnd) ? daysFromToday(-1) : daysFromToday(3);
   return { start: start > lead ? start : lead, end, isCustom };
 }
 

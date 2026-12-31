@@ -31,7 +31,12 @@ export function flexibilityLabel(value: string, start?: string, end?: string): s
 function datePrompt(start: string, end: string, oneDate: boolean): string {
   if (!start) return oneDate ? 'Pick the day you leave' : 'Pick the earliest day you could leave';
   if (!end) return 'Now pick the latest day you could leave';
-  return start === end ? `Leaving ${shortDate(start)}` : `Leaving between ${shortDate(start)} and ${shortDate(end)}`;
+  if (start === end) return `Leaving ${shortDate(start)}`;
+  // Search checks ranges from 3 days ahead, and single days at any time.
+  const firstSearched = new Date();
+  firstSearched.setDate(firstSearched.getDate() + 3);
+  if (end < firstSearched.toLocaleDateString('en-CA')) return 'To leave in the next 3 days, pick a single day';
+  return `Leaving between ${shortDate(start)} and ${shortDate(end)}`;
 }
 
 interface Props {

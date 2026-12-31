@@ -4,7 +4,7 @@ import { SearchParams, SearchResult, PricePoint } from '@/types/search';
 import { resolveDestination } from '../geo/resolve-destination';
 import { resolveRegionAirports } from '../geo/region-map';
 import { getAirportInfo } from '../geo/airport-lookup';
-import { getDateRanges, generateSearchDates, getSearchWindow, DateRange } from './date-ranges';
+import { getDateRanges, generateSearchDates, getSearchWindow, isExactDate, DateRange } from './date-ranges';
 import { mergeAndDeduplicateResults } from './result-merger';
 import {
   ALERT_DATES_PER_DAY_REGION,
@@ -396,11 +396,12 @@ async function searchFlightsWithFallback(
   departureDate: string,
   returnDate?: string,
   cabinClass = 'economy',
-  reuseSeconds = SEARCH_REUSE_SECONDS
+  reuseSeconds = SEARCH_REUSE_SECONDS,
+  exactDate = false
 ): Promise<ProviderReply & { dataSource: DataSource }> {
   const providers: [DataSource, () => Promise<ProviderReply>][] = [
-    ['tequila', () => searchFlightsTequila(origin, destination, departureDate, returnDate, cabinClass)],
-    ['serpapi', () => searchFlights(origin, destination, departureDate, returnDate, cabinClass, reuseSeconds)],
+    ['tequila', () => searchFlightsTequila(origin, destination, departureDate, returnDate, cabinClass, exactDate)],
+    ['serpapi', () => searchFlights(origin, destination, departureDate, returnDate, cabinClass, reuseSeconds, exactDate)],
     ['amadeus', async () => ({
       flights: mapAmadeusOffers(
         await getFlightOffers(origin, destination, departureDate, returnDate, 1, cabinClass), departureDate, returnDate
@@ -507,6 +508,8 @@ export async function orchestrateSearch(
   // An alert email must quote today's price, so alert checks never reuse an earlier lookup.
   const reuseSeconds = options.alertDay !== undefined ? 0 : SEARCH_REUSE_SECONDS;
 
+  const exactDate = isExactDate(flexibility, customDateStart, customDateEnd);
+
   const destinationCodes = await resolveDestination(destination);
   if (!destinationCodes.length) return [];
 
@@ -570,7 +573,7 @@ export async function orchestrateSearch(
       await Promise.all(
         searchDates.filter((dep) => !priced.has(dep)).map(async (dep) => {
           const { flights, pricePoints, dataSource, failed } = await searchFlightsWithFallback(
-            origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), cabinClass, reuseSeconds
+            origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), cabinClass, reuseSeconds, exactDate
           );
           if (finished) return;
           if (!failed) checked++;

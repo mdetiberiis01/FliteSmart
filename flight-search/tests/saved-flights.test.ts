@@ -44,13 +44,15 @@ describe('saved flights', () => {
     expect(query(priceCheckHref(saved(), now))).toMatchObject({
       flexibility: 'custom', customDateStart: '2027-03-02', customDateEnd: '2027-03-02', tripDays: '10',
     });
-    expect(priceCheckHref(saved({ departure_date: '2027-01-02' }), now)).toBeNull();
+    expect(priceCheckHref(saved({ departure_date: '2027-01-02' }), now)).toContain('customDateStart=2027-01-02');
+    expect(priceCheckHref(saved({ departure_date: '2026-12-30' }), now)).toBeNull();
   });
 
   it('offer an alert just under the saved price, for economy round trips', () => {
     expect(query(alertHref(saved(), now)).maxPrice).toBe('412');
     expect(alertHref(saved({ cabin_class: 'business' }), now)).toBeNull();
     expect(alertHref(saved({ return_date: null }), now)).toBeNull();
+    expect(alertHref(saved({ departure_date: '2027-01-02' }), now)).toBeNull();
   });
 
   it('count as departed from the day after departure', () => {
