@@ -88,6 +88,16 @@ describe('retries', () => {
     expect(calls.map((c) => c.url.searchParams.get('outbound_date'))).toEqual(['2027-03-02', '2027-03-04']);
   });
 
+  it('reports the return date that was priced, not the one first asked for', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const retried = new URL(input).searchParams.get('return_date') === '2027-03-11';
+      return new Response(JSON.stringify(retried ? flight : { error: 'no results' }));
+    }));
+    const { searchFlights } = await import('@/lib/serpapi/flight-search');
+    const { flights } = await searchFlights('JFK', 'LHR', '2027-03-02', '2027-03-09');
+    expect(flights[0].returnDate).toBe('2027-03-11');
+  });
+
   it('does not retry a failed request', async () => {
     const { calls } = await setup({ status: 429, body: { error: 'out of searches' } });
     const { searchFlights } = await import('@/lib/serpapi/flight-search');

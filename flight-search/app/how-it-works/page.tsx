@@ -17,11 +17,11 @@ const SECTIONS = [
   },
   {
     title: 'Live Streaming Results',
-    desc: 'Results populate the moment each flight is found — no waiting for the full search to finish before you can start browsing. The line under the route tells you when more are still on the way.',
+    desc: 'Results populate the moment each flight is found with no waiting for the full search to finish before you can start browsing. The line under the route tells you when more are still on the way.',
   },
   {
     title: 'Interactive Destination Map',
-    desc: 'Every search shows an interactive map with a color-coded dot for each destination — green for great deals, amber for fair, red for high prices. Click any dot to see the price, airline, dates, and deal rating at a glance.',
+    desc: 'Select Show map on any search to see a color-coded dot for each destination: green for great deals, amber for fair, red for high prices. Click any dot to see the price, airline, dates, and deal rating at a glance.',
   },
   {
     title: 'Filters & Sort',
@@ -29,7 +29,7 @@ const SECTIONS = [
   },
   {
     title: '12-Month Price History',
-    desc: 'Open Price history on a result to see the past year of prices. You can see whether today\'s price is a seasonal low, a spike, or just average — without having to remember what you paid last time.',
+    desc: 'Open Price history on a result to see the past year of prices. You can see whether today\'s price is a seasonal low, a spike, or just average, without having to remember what you paid last time.',
   },
   {
     title: 'Deal Ratings',
@@ -37,7 +37,7 @@ const SECTIONS = [
   },
   {
     title: 'Book Direct on Google Flights',
-    desc: 'Every result links directly to Google Flights for that exact route and date — no middleman, no booking fees. You compare here and book there.',
+    desc: 'Every result links directly to Google Flights for that exact route and date, with no booking fees from us. You compare here and book there.',
   },
   {
     title: 'Price Alerts',
