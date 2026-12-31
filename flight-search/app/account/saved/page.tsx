@@ -98,7 +98,7 @@ export default function SavedPage() {
           <section>
             <p className="mb-3 text-sm text-slate-600">
               Prices are from the day you saved each flight and may have changed.
-              {hasBookingPartner() && ' We may earn a commission when you book through a View on link.'}
+              {hasBookingPartner() && ' We may earn a commission when you book through these links.'}
             </p>
             <ul className="space-y-3">
               {upcoming.map((f) => <SavedCard key={f.flight_key} flight={f} onRemove={handleRemove} />)}
