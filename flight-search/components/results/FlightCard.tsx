@@ -7,10 +7,11 @@ import { DealBadge } from './DealBadge';
 import { FlightLegs } from './FlightLegs';
 import type { FlightResultProps } from './FlightRow';
 import { PriceHistory } from './PriceHistory';
+import { SaveFlightButton } from './SaveFlightButton';
 
 export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtrip' }: FlightResultProps) {
   const returnState = useReturnLeg(result, cabinClass);
-  const { price } = returnState;
+  const { price, returnLeg } = returnState;
   const link = getBookingLink(result, cabinClass, travelers);
   const city = result.destinationCity || result.destination;
 
@@ -25,6 +26,9 @@ export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtri
         <div className="text-right shrink-0">
           <p className="text-2xl leading-8 font-bold text-slate-900 tabular-nums">{formatPrice(price, result.currency)}</p>
           <p className="text-[13px] text-slate-600">per person</p>
+          <div className="-mr-2 mt-1">
+            <SaveFlightButton result={{ ...result, price, returnLeg }} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
+          </div>
         </div>
       </div>
       <div className="px-5 pb-4 flex-1"><FlightLegs result={result} returnState={returnState} oneWay={tripType === 'oneway'} /></div>

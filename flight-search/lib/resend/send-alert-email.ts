@@ -1,5 +1,19 @@
 import { Resend } from 'resend';
+import { pauseLinks } from '@/lib/alerts/pause-link';
+import type { AlertDecision } from '@/lib/alerts/rules';
+import type { PriceAlert } from '@/lib/supabase/alerts';
 import type { SearchResult } from '@/types/search';
+
+/** Names and links come from people and flight providers, so they must not be read as HTML. */
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** Resend reports a refused email in its reply instead of throwing. */
+async function send(email: Parameters<Resend['emails']['send']>[0]) {
+  const { error } = await getResend().emails.send(email);
+  if (error) throw new Error(`Email was not sent: ${error.message}`);
+}
 
 function getResend() {
   const apiKey = process.env.RESEND_API_KEY;
@@ -177,13 +191,20 @@ function buildFlightCard(result: SearchResult, originName: string, isReturn = fa
 }
 
 function buildAlertEmailHtml(
-  result: SearchResult,
-  alertOriginName: string,
-  alertDestination: string,
-  isDeal = false,
+  rawResult: SearchResult,
+  rawOriginName: string,
+  { isDeal, reason, pauseUrl }: { isDeal: boolean; reason: string; pauseUrl?: string },
 ): string {
+  const result: SearchResult = {
+    ...rawResult,
+    airline: escapeHtml(rawResult.airline),
+    destinationCity: escapeHtml(rawResult.destinationCity),
+    destinationName: escapeHtml(rawResult.destinationName),
+    destinationCountry: escapeHtml(rawResult.destinationCountry),
+    bookingUrl: rawResult.bookingUrl?.startsWith('https://') ? escapeHtml(rawResult.bookingUrl) : undefined,
+  };
+  const alertOriginName = escapeHtml(rawOriginName);
   const hasReturn = !!result.returnDate;
-  const dealBadge = '';
 
   const year = new Date().getFullYear();
 
@@ -206,7 +227,7 @@ function buildAlertEmailHtml(
           <!-- Header bar -->
           <div style="background:${isDeal ? '#0077b6' : '#0f172a'};padding:18px 24px;">
             <div style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);margin-bottom:4px;">
-              ${isDeal ? '⚡ Flash Deal Alert' : '🔔 Price Alert'}
+              ${isDeal ? 'Deal alert' : 'Price alert'}
             </div>
             <div style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">
               ${formatOriginCity(alertOriginName, result.origin)} &rarr; ${formatLocation(result.destinationCity || result.destination, result.destinationCountry || '', result.destination)}
@@ -220,8 +241,9 @@ function buildAlertEmailHtml(
             <div style="display:flex;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:8px;">
               <span style="font-size:36px;font-weight:800;color:#0f172a;letter-spacing:-1px;">$${result.price.toLocaleString()}</span>
               <span style="font-size:13px;color:#94a3b8;">per person · ${hasReturn ? 'roundtrip' : 'one-way'}</span>
-              ${dealBadge}
             </div>
+
+            <p style="margin:0 0 20px;font-size:14px;color:#475569;">${reason}</p>
 
             <!-- Flight legs -->
             ${buildFlightCard(result, alertOriginName, false)}
@@ -264,6 +286,10 @@ function buildAlertEmailHtml(
                style="display:block;text-align:center;color:#94a3b8;text-decoration:none;font-size:12px;padding:4px;">
               Manage your alerts
             </a>
+            ${pauseUrl ? `<a href="${escapeHtml(pauseUrl)}"
+               style="display:block;text-align:center;color:#94a3b8;text-decoration:none;font-size:12px;padding:4px;">
+              Pause this alert
+            </a>` : ''}
 
           </div>
         </td></tr>
@@ -281,8 +307,7 @@ function buildAlertEmailHtml(
 }
 
 export async function sendConfirmationEmail(to: string, confirmationUrl: string) {
-  const resend = getResend();
-  await resend.emails.send({
+  await send({
     from: 'FliteSmart <noreply@flitesmart.com>',
     to,
     subject: 'Confirm Your Email - FliteSmart',
@@ -307,32 +332,27 @@ export async function sendConfirmationEmail(to: string, confirmationUrl: string)
   });
 }
 
-export async function sendPriceAlertEmail(
-  to: string,
-  originName: string,
-  destination: string,
-  result: SearchResult,
-) {
-  const resend = getResend();
-  await resend.emails.send({
-    from: FROM,
-    to,
-    subject: `Price alert: ${originName} → ${destination} now $${result.price.toLocaleString()}`,
-    html: buildAlertEmailHtml(result, originName, destination, false),
-  });
-}
+/** Emails the person about the flight an alert found. Throws if the email was not accepted. */
+export async function sendAlertEmail(alert: PriceAlert, decision: NonNullable<AlertDecision>) {
+  const { result } = decision;
+  const originName = alert.origin_name || alert.origin;
+  const route = `${originName} → ${result.destinationName || alert.destination}`;
+  const isDeal = decision.kind === 'deal';
+  const target = `$${Number(alert.max_price).toLocaleString()}`;
+  const reason = isDeal
+    ? `This is ${decision.percentBelow}% below the average price we have seen for this trip. It is still above your ${target} target.`
+    : `This is within your ${target} target.`;
+  const links = pauseLinks(APP_URL, alert.id!);
 
-export async function sendDealAlertEmail(
-  to: string,
-  originName: string,
-  destination: string,
-  result: SearchResult,
-) {
-  const resend = getResend();
-  await resend.emails.send({
+  await send({
     from: FROM,
-    to,
-    subject: `⚡ Flash deal: ${originName} → ${destination} — ${result.dealPercent}% below average`,
-    html: buildAlertEmailHtml(result, originName, destination, true),
+    to: alert.email,
+    subject: isDeal
+      ? `Deal: ${route} is ${decision.percentBelow}% below average`
+      : `Price alert: ${route} now $${result.price.toLocaleString()}`,
+    html: buildAlertEmailHtml(result, originName, { isDeal, reason, pauseUrl: links?.page }),
+    headers: links
+      ? { 'List-Unsubscribe': `<${links.oneClick}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+      : undefined,
   });
 }

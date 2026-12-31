@@ -148,7 +148,13 @@ function ResultsContent() {
     tripType === 'oneway' ? 'one way' : `${tripLengthLabel(tripDays)}, round trip`,
     travelers === 1 ? '1 traveler' : `${travelers} travelers`,
   ].join(' · ');
-  const alertHref = `/account/add-alert?${new URLSearchParams({ origin, originName, destination, destinationLabel: place })}`;
+  const alertHref = `/account/add-alert?${new URLSearchParams({
+    origin, originName, destination, destinationLabel: place, flexibility, tripDays: String(tripDays),
+    ...(flexibility === 'custom' && {
+      customDateStart: searchParams.get('customDateStart') ?? '',
+      customDateEnd: searchParams.get('customDateEnd') ?? '',
+    }),
+  })}`;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-100">

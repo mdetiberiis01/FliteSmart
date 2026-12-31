@@ -13,6 +13,18 @@ export const MAX_DATES_PER_REGION_DESTINATION = 6;
 export const ALERT_DATES_PER_DAY_SINGLE = 3;
 export const ALERT_DATES_PER_DAY_REGION = 1;
 
+/**
+ * Lookups one daily alert run may use across everyone's alerts: 5 cities, or 2 regions and a city.
+ * That is about 450 a month, which leaves over half the plan for searches on the site.
+ * Alerts that do not fit wait, and go first the next day.
+ */
+export const ALERT_LOOKUPS_PER_RUN = 15;
+
+/** Lookups one alert check uses, given how many airports its destination covers. */
+export function alertCheckCost(airportCount: number): number {
+  return airportCount > 1 ? Math.min(airportCount, 6) * ALERT_DATES_PER_DAY_REGION : ALERT_DATES_PER_DAY_SINGLE;
+}
+
 /** How long an identical provider lookup is reused before it is paid for again. */
 export const SEARCH_REUSE_SECONDS = 12 * 60 * 60;
 export const TRENDING_REUSE_SECONDS = 3 * 24 * 60 * 60;
