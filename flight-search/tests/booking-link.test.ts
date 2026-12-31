@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SearchResult } from '@/types/search';
 import { NextRequest } from 'next/server';
 import { aviasalesSearchUrl } from '@/lib/booking/aviasales-url';
 import { getBookingLink } from '@/lib/booking/booking-link';
@@ -117,16 +118,18 @@ describe('GET /api/book', () => {
 
 describe('price alert email', () => {
   async function emailHtml() {
-    const send = vi.fn();
+    const send = vi.fn().mockResolvedValue({ error: null });
     vi.doMock('resend', () => ({ Resend: class { emails = { send }; } }));
     vi.stubEnv('RESEND_API_KEY', 'key');
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://flitesmart.test');
-    const { sendPriceAlertEmail } = await import('@/lib/resend/send-alert-email');
-    await sendPriceAlertEmail('a@example.com', 'New York', 'London', {
+    const { sendAlertEmail } = await import('@/lib/resend/send-alert-email');
+    const result: SearchResult = {
       ...flight, id: '1', destinationName: 'London', destinationCity: 'London', destinationCountry: 'United Kingdom',
       price: 400, currency: 'USD', airline: 'BA', airlineCode: 'BA', stops: 0, duration: 'PT7H',
       historicalLow: null, avg12m: null, dealRating: 'good', dealPercent: null, priceHistory: [], dataSource: 'serpapi',
-    });
+    };
+    const alert = { id: 'alert-1', email: 'a@example.com', origin: 'JFK', origin_name: 'New York', destination: 'LHR', max_price: 450 };
+    await sendAlertEmail(alert, { kind: 'price', result });
     return send.mock.calls[0][0].html as string;
   }
 
@@ -139,7 +142,7 @@ describe('price alert email', () => {
   it('uses a full site link and says we may earn a commission with a partner', async () => {
     turnOnPartner();
     const html = await emailHtml();
-    expect(html).toContain('href="https://flitesmart.test/api/book?from=JFK&amp;to=LHR');
+    expect(html).toContain('href="https://flitesmart.test/api/book?from=JFK&#38;to=LHR');
     expect(html).toContain('View on Aviasales');
     expect(html).toContain('We may earn a commission');
   });

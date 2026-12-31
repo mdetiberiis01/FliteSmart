@@ -2,7 +2,7 @@ import type { SearchResult } from '@/types/search';
 import { aviasalesSearchUrl, type FlightSearch } from './aviasales-url';
 
 /** Where on the site a link was shown. Reported to the partner, so earnings can be split by it. */
-export type BookingPlacement = 'results' | 'home' | 'alert_email';
+export type BookingPlacement = 'results' | 'home' | 'saved' | 'alert_email';
 
 export interface BookingLink {
   url: string;

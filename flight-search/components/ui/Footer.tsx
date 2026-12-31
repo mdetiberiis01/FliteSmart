@@ -4,6 +4,7 @@ import { hasBookingPartner } from '@/lib/booking/booking-link';
 
 const LINKS = [
   { label: 'Search flights', href: '/' },
+  { label: 'Flight routes', href: '/flights' },
   { label: 'Price alerts', href: '/alerts' },
   { label: 'How it works', href: '/how-it-works' },
   { label: 'Sign in', href: '/login' },

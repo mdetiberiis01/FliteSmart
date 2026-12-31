@@ -1,18 +1,30 @@
 'use client';
 
+import { useState } from 'react';
+
 const PRESETS = [3, 5, 7, 10, 14, 21];
 
 export function tripLengthLabel(days: number): string {
   return days === 1 ? '1 day' : `${days} days`;
 }
 
-export function TripLengthPicker({ value, onChange }: { value: number; onChange: (days: number) => void }) {
+interface Props {
+  value: number;
+  onChange: (days: number) => void;
+  /** Called when a preset is picked or Enter is pressed, so a popover can close. */
+  onDone?: () => void;
+}
+
+export function TripLengthPicker({ value, onChange, onDone }: Props) {
+  // What is being typed. While it is null, the field shows the saved value.
+  const [draft, setDraft] = useState<string | null>(null);
+
   return (
     <fieldset>
       <legend className="label">How long is your trip?</legend>
       <div className="grid grid-cols-3 gap-2">
         {PRESETS.map((days) => (
-          <button key={days} type="button" aria-pressed={value === days} onClick={() => onChange(days)} className="choice">
+          <button key={days} type="button" aria-pressed={value === days} onClick={() => { setDraft(null); onChange(days); onDone?.(); }} className="choice">
             {days} days
           </button>
         ))}
@@ -23,15 +35,17 @@ export function TripLengthPicker({ value, onChange }: { value: number; onChange:
           type="number"
           min={1}
           max={90}
-          key={PRESETS.includes(value) ? 'preset' : 'custom'}
-          defaultValue={PRESETS.includes(value) ? '' : value}
+          value={draft ?? (PRESETS.includes(value) ? '' : value)}
           onChange={(e) => {
+            setDraft(e.target.value);
             const days = parseInt(e.target.value, 10);
-            if (days >= 1 && days <= 90 && !PRESETS.includes(days)) onChange(days);
+            if (days >= 1) onChange(Math.min(days, 90));
           }}
-          onBlur={(e) => {
-            const days = parseInt(e.target.value, 10);
-            if (days >= 1 && days <= 90) onChange(days);
+          onBlur={() => setDraft(null)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !onDone) return;
+            e.preventDefault();
+            onDone();
           }}
           className="field h-10 w-20 text-center"
         />

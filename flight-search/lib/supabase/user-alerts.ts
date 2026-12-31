@@ -15,6 +15,8 @@ export interface UserAlert {
   created_at: string;
   last_alerted_at: string | null;
   is_active: boolean;
+  last_checked_at?: string | null;
+  last_seen_price?: number | null;
 }
 
 export async function getUserAlerts(): Promise<UserAlert[]> {
@@ -67,7 +69,13 @@ export async function updateAlert(
 ): Promise<boolean> {
   const { data, error } = await client
     .from('price_alerts')
-    .update(fields)
+    .update({
+      ...fields,
+      // Clear old custom dates, and let the changed alert email again straight away
+      custom_date_start: fields.custom_date_start ?? null,
+      custom_date_end: fields.custom_date_end ?? null,
+      last_alerted_at: null,
+    })
     .eq('id', id)
     .eq('user_id', userId)
     .select('id');

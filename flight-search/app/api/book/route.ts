@@ -3,7 +3,7 @@ import { aviasalesSearchUrl, type FlightSearch } from '@/lib/booking/aviasales-u
 import { googleFlightsUrl, hasBookingPartner, type BookingPlacement } from '@/lib/booking/booking-link';
 import { createPartnerLink } from '@/lib/booking/partner-link';
 
-const PLACEMENTS: BookingPlacement[] = ['results', 'home', 'alert_email'];
+const PLACEMENTS: BookingPlacement[] = ['results', 'home', 'saved', 'alert_email'];
 
 /**
  * Sends a booking click to the partner. The destination is always built here from the

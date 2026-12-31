@@ -1,12 +1,24 @@
-import { FlightResult } from '../serpapi/flight-search';
-import { PricePoint } from '@/types/search';
+import { FlightResult, ProviderReply } from '../serpapi/flight-search';
+import { legTimes, minutesToIsoDuration, parseLocalTime } from '../search/clock';
+import { providerFetch } from '../search/provider-fetch';
 
 const TEQUILA_API_KEY = process.env.TEQUILA_API_KEY || '';
 
-function secondsToIsoDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  return m > 0 ? `PT${h}H${m}M` : `PT${h}H`;
+const TEQUILA_CABIN: Record<string, string> = { economy: 'M', premium_economy: 'W', business: 'C', first: 'F' };
+
+// Kiwi marks each flight with the direction it belongs to: 0 going out, 1 coming back.
+interface RouteSeg { flyTo?: string; airline?: string; local_departure?: string; local_arrival?: string; return?: number }
+
+function toLeg(segs: RouteSeg[], seconds: number) {
+  const layovers = segs.slice(0, -1).map((seg) => seg.flyTo ?? '').filter(Boolean);
+  return {
+    airline: segs[0]?.airline ?? '',
+    airlineCode: segs[0]?.airline ?? '',
+    stops: Math.max(0, segs.length - 1),
+    layovers: layovers.length > 0 ? layovers : undefined,
+    duration: minutesToIsoDuration(Math.floor(seconds / 60)),
+    ...legTimes(segs[0]?.local_departure, segs[segs.length - 1]?.local_arrival),
+  };
 }
 
 function addDays(isoDate: string, days: number): string {
@@ -24,8 +36,9 @@ export async function searchFlightsTequila(
   origin: string,
   destination: string,
   departureDate: string,
-  returnDate?: string
-): Promise<{ flights: FlightResult[]; pricePoints: PricePoint[] }> {
+  returnDate?: string,
+  cabinClass = 'economy'
+): Promise<ProviderReply> {
   if (!TEQUILA_API_KEY) return { flights: [], pricePoints: [] };
 
   try {
@@ -43,14 +56,11 @@ export async function searchFlightsTequila(
     url.searchParams.set('curr', 'USD');
     url.searchParams.set('limit', '5');
     url.searchParams.set('sort', 'price');
+    url.searchParams.set('selected_cabins', TEQUILA_CABIN[cabinClass] ?? 'M');
 
-    const response = await fetch(url.toString(), {
+    const response = await providerFetch('tequila', url.toString(), {
       headers: { apikey: TEQUILA_API_KEY },
     });
-    if (!response.ok) {
-      console.error('[tequila]', response.status, await response.text().catch(() => ''));
-      return { flights: [], pricePoints: [] };
-    }
 
     const data = await response.json();
     if (!data.data || !Array.isArray(data.data)) return { flights: [], pricePoints: [] };
@@ -58,56 +68,21 @@ export async function searchFlightsTequila(
     const flights: FlightResult[] = (data.data as Record<string, unknown>[])
       .filter((item) => ((item.price as number) ?? 0) > 0)
       .map((item) => {
-        const airlines = item.airlines as string[] | undefined;
-        const airlineCode = airlines?.[0] ?? '';
-        const localDep = item.local_departure as string | undefined;
-        const localArr = item.local_arrival as string | undefined;
-        const depDate = localDep ? localDep.split('T')[0] : departureDate;
-        const depHour = localDep ? new Date(localDep).getHours() : undefined;
-        const arrHour = localArr ? new Date(localArr).getHours() : undefined;
+        const route = (item.route as RouteSeg[] | undefined) ?? [];
         const duration = item.duration as Record<string, number> | undefined;
-        const durationSecs = duration?.departure ?? 0;
-        type RouteSeg = { flyTo?: string; cityTo?: string; local_departure?: string; local_arrival?: string };
-        const route = item.route as RouteSeg[] | undefined;
-
-        // For round trips, outbound segments fly toward destination; return segments fly back.
-        // Find split by locating where flyTo === origin (start of return journey).
-        let outboundSegs = route ?? [];
-        let returnSegs: RouteSeg[] = [];
-        if (returnDate && route && route.length > 1) {
-          const splitIdx = route.findIndex((seg) => seg.flyTo?.toUpperCase() === origin.toUpperCase());
-          if (splitIdx > 0) {
-            outboundSegs = route.slice(0, splitIdx);
-            returnSegs = route.slice(splitIdx);
-          }
-        }
-
-        const stops = Math.max(0, outboundSegs.length - 1);
-        const layovers = outboundSegs.length > 1
-          ? outboundSegs.slice(0, -1).map((seg) => seg.flyTo ?? '').filter(Boolean)
-          : undefined;
-
-        const lastReturnSeg = returnSegs.length > 0 ? returnSegs[returnSegs.length - 1] : null;
-        const returnDepHour = lastReturnSeg?.local_departure
-          ? new Date(lastReturnSeg.local_departure).getHours()
-          : undefined;
-        const returnArrHour = lastReturnSeg?.local_arrival
-          ? new Date(lastReturnSeg.local_arrival).getHours()
-          : undefined;
+        const outbound = toLeg(route.filter((seg) => seg.return !== 1), duration?.departure ?? 0);
+        const returnSegs = route.filter((seg) => seg.return === 1);
+        const airlineCode = outbound.airlineCode || (item.airlines as string[] | undefined)?.[0] || '';
 
         return {
+          ...outbound,
+          ...legTimes(item.local_departure as string | undefined, item.local_arrival as string | undefined),
           price: item.price as number,
           airline: airlineCode,
           airlineCode,
-          stops,
-          layovers: layovers && layovers.length > 0 ? layovers : undefined,
-          duration: secondsToIsoDuration(durationSecs),
-          departureDate: depDate,
-          departureHour: depHour,
-          arrivalHour: arrHour,
-          returnDepartureHour: returnDepHour,
-          returnArrivalHour: returnArrHour,
-          returnDate,
+          departureDate: parseLocalTime(item.local_departure as string | undefined).date ?? departureDate,
+          returnDate: parseLocalTime(returnSegs[0]?.local_departure).date ?? returnDate,
+          returnLeg: returnSegs.length > 0 ? toLeg(returnSegs, duration?.return ?? 0) : undefined,
           bookingUrl: item.deep_link as string | undefined,
         };
       })
@@ -116,6 +91,6 @@ export async function searchFlightsTequila(
     return { flights, pricePoints: [] };
   } catch (err) {
     console.error('[tequila]', err);
-    return { flights: [], pricePoints: [] };
+    return { flights: [], pricePoints: [], failed: true };
   }
 }

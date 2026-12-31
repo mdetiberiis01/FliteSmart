@@ -59,9 +59,9 @@ export function SearchForm({ hook }: Props) {
               onClick={swap}
               aria-label="Swap from and to"
               title="Swap from and to"
-              className="absolute z-10 right-4 lg:right-auto lg:left-1/2 top-1/2 -translate-y-1/2 lg:-translate-x-1/2 w-9 h-9 grid place-items-center rounded-full border border-slate-300 bg-white text-slate-700 hover:border-brand hover:text-brand"
+              className="absolute z-10 right-4 lg:right-auto lg:left-1/2 top-1/2 -translate-y-1/2 lg:-translate-x-1/2 w-9 h-9 lg:w-7 lg:h-7 grid place-items-center rounded-full border border-slate-300 bg-white text-slate-700 hover:border-brand hover:text-brand"
             >
-              <ArrowLeftRight className="w-4 h-4 rotate-90 lg:rotate-0" />
+              <ArrowLeftRight className="w-4 h-4 lg:w-3.5 lg:h-3.5 rotate-90 lg:rotate-0" />
             </button>
           )}
         </div>
@@ -102,7 +102,7 @@ export function SearchForm({ hook }: Props) {
               </span>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-[min(320px,calc(100vw-2rem))] rounded-lg">
-              <TripLengthPicker value={form.tripDays ?? 7} onChange={(days) => { updateField('tripDays', days); setLengthOpen(false); }} />
+              <TripLengthPicker value={form.tripDays ?? 7} onChange={(days) => updateField('tripDays', days)} onDone={() => setLengthOpen(false)} />
             </PopoverContent>
           </Popover>
         )}

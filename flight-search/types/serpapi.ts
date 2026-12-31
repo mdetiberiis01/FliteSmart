@@ -1,6 +1,6 @@
 export interface SerpApiPriceInsights {
   lowest_price: number;
-  price_history: Array<[number, number]>; // [timestamp_ms, price]
+  price_history: Array<[number, number]>; // [unix_seconds, price]
   typical_range_low?: number;
   typical_range_high?: number;
 }
@@ -32,7 +32,7 @@ export interface SerpApiFlightItinerary {
 }
 
 export interface SerpApiFlightsResponse {
-  search_metadata?: { google_flights_url?: string };
+  search_metadata?: { google_flights_url?: string; created_at?: string };
   best_flights?: SerpApiFlightItinerary[];
   other_flights?: SerpApiFlightItinerary[];
   price_insights?: SerpApiPriceInsights;

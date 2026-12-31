@@ -1,4 +1,5 @@
 import { AmadeusToken } from '@/types/amadeus';
+import { providerFetch, ProviderHttpError } from '../search/provider-fetch';
 
 interface TokenCache {
   token: string;
@@ -10,6 +11,10 @@ let moduleCache: TokenCache | null = null;
 const BASE_URL = process.env.AMADEUS_BASE_URL || 'https://test.api.amadeus.com';
 const CLIENT_ID = process.env.AMADEUS_CLIENT_ID || '';
 const CLIENT_SECRET = process.env.AMADEUS_CLIENT_SECRET || '';
+
+export function isAmadeusConfigured(): boolean {
+  return Boolean(CLIENT_ID && CLIENT_SECRET);
+}
 
 export async function getAmadeusToken(): Promise<string> {
   const now = Date.now();
@@ -23,7 +28,7 @@ export async function getAmadeusToken(): Promise<string> {
     throw new Error('AMADEUS_CLIENT_ID and AMADEUS_CLIENT_SECRET must be set');
   }
 
-  const response = await fetch(`${BASE_URL}/v1/security/oauth2/token`, {
+  const response = await providerFetch('amadeus', `${BASE_URL}/v1/security/oauth2/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -34,11 +39,6 @@ export async function getAmadeusToken(): Promise<string> {
       client_secret: CLIENT_SECRET,
     }),
   });
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Amadeus auth failed: ${response.status} ${error}`);
-  }
 
   const data: AmadeusToken = await response.json();
 
@@ -59,21 +59,18 @@ export async function amadeusGet<T>(
   const url = new URL(`${BASE_URL}${path}`);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (response.status === 401 && !retried) {
-    moduleCache = null;
-    return amadeusGet<T>(path, params, true);
+  try {
+    const response = await providerFetch('amadeus', url.toString(), {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    return await response.json();
+  } catch (err) {
+    if (err instanceof ProviderHttpError && err.status === 401 && !retried) {
+      moduleCache = null;
+      return amadeusGet<T>(path, params, true);
+    }
+    throw err;
   }
-
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Amadeus ${path} failed: ${response.status} ${error}`);
-  }
-
-  return response.json();
 }

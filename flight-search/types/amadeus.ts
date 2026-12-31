@@ -64,6 +64,29 @@ export interface AmadeusFlightDate {
   };
 }
 
+export interface AmadeusItinerary {
+  duration: string;
+  segments: Array<{
+    departure: {
+      iataCode: string;
+      terminal?: string;
+      at: string;
+    };
+    arrival: {
+      iataCode: string;
+      terminal?: string;
+      at: string;
+    };
+    carrierCode: string;
+    number: string;
+    aircraft: {
+      code: string;
+    };
+    duration: string;
+    numberOfStops: number;
+  }>;
+}
+
 export interface AmadeusFlightOffer {
   type: string;
   id: string;
@@ -73,27 +96,6 @@ export interface AmadeusFlightOffer {
     total: string;
     base: string;
   };
-  itineraries: Array<{
-    duration: string;
-    segments: Array<{
-      departure: {
-        iataCode: string;
-        terminal?: string;
-        at: string;
-      };
-      arrival: {
-        iataCode: string;
-        terminal?: string;
-        at: string;
-      };
-      carrierCode: string;
-      number: string;
-      aircraft: {
-        code: string;
-      };
-      duration: string;
-      numberOfStops: number;
-    }>;
-  }>;
+  itineraries: AmadeusItinerary[];
   validatingAirlineCodes: string[];
 }

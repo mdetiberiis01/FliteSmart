@@ -47,7 +47,7 @@ const SECTIONS = [
       },
   {
     title: 'Price Alerts',
-    desc: 'Set a target price for any route and we\'ll email you when fares drop below it. Each alert checks a few of your travel dates every day and works through all of them over about a week, so you don\'t have to check back manually.',
+    desc: 'Set a target price for any route and we\'ll email you when fares drop below it, or when one is 30% or more below average. Each alert checks a few of your travel dates every day and works through all of them over about a week, so you don\'t have to check back manually.',
   },
 ];
 
