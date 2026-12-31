@@ -106,11 +106,13 @@ export async function searchFlights(
     // If the exact date has no indexed flights, try once more two days later. A failed
     // request (bad key, out of searches) would fail again, so it is not retried.
     let data: SerpApiFlightsResponse | null = null;
+    let searchedReturn = returnDate;
     for (const offset of [0, 2]) {
       const dep = shiftDate(departureDate, offset);
       const ret = returnDate ? shiftDate(returnDate, offset) : undefined;
       const attempt = await fetchOnce(origin, destination, dep, ret, cabinClass, reuseSeconds);
       data = attempt.data;
+      searchedReturn = ret;
       if (attempt.failed) break;
       const count = (data?.best_flights?.length ?? 0) + (data?.other_flights?.length ?? 0);
       if (count > 0) break;
@@ -157,7 +159,7 @@ export async function searchFlights(
             ? parseInt(firstLeg.departure_airport.time.split(' ')[1]?.split(':')[0] ?? '0', 10)
             : undefined,
           arrivalHour,
-          returnDate,
+          returnDate: searchedReturn,
           returnDepartureHour,
           returnArrivalHour,
           bookingUrl: googleFlightsUrl,
