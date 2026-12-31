@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { AIRPORT_INFO } from '@/lib/geo/airport-lookup';
 import { REGIONS } from '@/lib/geo/region-map';
 
 export interface AutocompleteResult {
@@ -186,10 +187,23 @@ function scoreMatch(result: AutocompleteResult, q: string): number {
   return base + (AIRPORT_PRIORITY[result.iataCode] ?? 0);
 }
 
-function searchAirports(q: string, limit = 8): AutocompleteResult[] {
-  if (!airportIndex) return [];
+// Major airports only, used when the full airport list can't be downloaded.
+function builtInIndex(): AutocompleteResult[] {
+  return Object.entries(AIRPORT_INFO).map(([code, { city, country }]) => ({
+    iataCode: code,
+    name: city,
+    cityName: city,
+    countryName: country,
+    detailedName: city,
+    subType: 'AIRPORT',
+    category: 'airport' as const,
+    score: 50,
+  }));
+}
+
+function searchAirports(index: AutocompleteResult[], q: string, limit = 8): AutocompleteResult[] {
   const results: AutocompleteResult[] = [];
-  for (const airport of airportIndex) {
+  for (const airport of index) {
     const s = scoreMatch(airport, q);
     if (s > 0) results.push({ ...airport, score: s });
   }
@@ -224,11 +238,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json([]);
   }
 
+  let index: AutocompleteResult[];
   try {
-    await buildIndex();
+    index = await buildIndex();
   } catch {
-    // If the data fetch fails, return empty rather than error
-    return NextResponse.json([]);
+    index = builtInIndex();
   }
 
   const results: AutocompleteResult[] = [];
@@ -237,7 +251,7 @@ export async function GET(request: NextRequest) {
     results.push(...matchingRegions(q));
   }
 
-  results.push(...searchAirports(q, 8));
+  results.push(...searchAirports(index, q, 8));
 
   return NextResponse.json(results);
 }
