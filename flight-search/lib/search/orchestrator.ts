@@ -20,6 +20,7 @@ import { getFlightOffers } from '../amadeus/flight-offers';
 import { AmadeusFlightOffer } from '@/types/amadeus';
 import { searchFlightsAviasales, searchFlightsAviasalesRealtime } from '../aviasales/flight-search';
 import { savePriceSnapshots, updatePriceSummary } from '../supabase/price-cache';
+import { saveRouteFares } from '../supabase/route-fares';
 import { dealRating } from '../utils/deal-rating';
 
 const MOCK_FLAG = path.join(process.cwd(), '.mock-mode');
@@ -422,7 +423,7 @@ async function searchFlightsWithFallback(
 function buildResult(
   origin: string,
   destCode: string,
-  flight: { price: number; airline: string; airlineCode: string; stops: number; layovers?: string[]; layoverDurations?: number[]; duration: string; departureDate: string; departureHour?: number; arrivalHour?: number; returnDepartureHour?: number; returnArrivalHour?: number; returnDate?: string; bookingUrl?: string; bookingToken?: string },
+  flight: { price: number; airline: string; airlineCode: string; stops: number; layovers?: string[]; layoverDurations?: number[]; duration: string; departureDate: string; departureHour?: number; arrivalHour?: number; returnDepartureHour?: number; returnArrivalHour?: number; returnDate?: string; bookingUrl?: string; bookingToken?: string; seenAt?: string },
   pricePoints: PricePoint[],
   dataSource: string = 'serpapi'
 ): SearchResult {
@@ -453,6 +454,7 @@ function buildResult(
     duration: flight.duration,
     bookingUrl: flight.bookingUrl,
     bookingToken: flight.bookingToken,
+    seenAt: flight.seenAt,
     historicalLow,
     avg12m,
     dealRating: rating,
@@ -554,6 +556,11 @@ export async function orchestrateSearch(
           })
       )
     );
+  }
+
+  // Public route pages show these fares, so that they never need a search of their own.
+  if (!isOneWay && cabinClass === 'economy') {
+    await saveRouteFares(allResults.filter((r) => r.dataSource === 'serpapi'), tripDays);
   }
 
   const merged = mergeAndDeduplicateResults(allResults);
