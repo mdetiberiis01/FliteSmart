@@ -1,5 +1,5 @@
-import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Inter, Figtree } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { Toaster } from 'sonner';
@@ -7,6 +7,9 @@ import { UsageTracking } from '@/components/UsageTracking';
 import { SITE_URL } from '@/lib/site';
 
 const inter = Inter({ subsets: ['latin'] });
+const figtree = Figtree({ subsets: ['latin'], variable: '--font-figtree' });
+
+export const viewport: Viewport = { themeColor: '#2440e6' };
 
 export const metadata: Metadata = {
   title: 'FliteSmart — Find Flexible Flight Deals',
@@ -33,7 +36,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" className={figtree.variable}>
       <head>
         <link
           rel="stylesheet"

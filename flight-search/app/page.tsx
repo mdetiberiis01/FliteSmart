@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
 import { SearchForm } from '@/components/search/SearchForm';
+import { Hero } from '@/components/landing/Hero';
 import { TrendingDestinations, TrendingDest } from '@/components/landing/TrendingDestinations';
 import { useSearchForm } from '@/hooks/useSearchForm';
 import { getBookingLinks } from '@/lib/booking/booking-link';
@@ -102,22 +103,12 @@ export default function Home() {
       <Nav activePage="flights" />
 
       <main className="flex-1">
-        <section className="bg-navy">
-          <div className="max-w-[1200px] mx-auto px-4 md:px-6 pt-10 md:pt-16 pb-10 md:pb-16">
-            <h1 className="text-[32px] leading-[1.15] md:text-[44px] font-bold text-white tracking-[-0.025em] text-balance">
-              Find the cheapest time to fly
-            </h1>
-            <p className="mt-3 mb-7 text-base md:text-lg text-slate-200">
-              Search flexible dates and see how each fare compares with the past year.
-            </p>
-            <div className="bg-white rounded-xl p-3 md:p-4">
-              <SearchForm hook={hook} />
-              {needsOrigin && !hook.form.origin && (
-                <p role="status" className="mt-2 text-sm font-medium text-slate-700">Now add where you’re flying from.</p>
-              )}
-            </div>
-          </div>
-        </section>
+        <Hero>
+          <SearchForm hook={hook} />
+          {needsOrigin && !hook.form.origin && (
+            <p role="status" className="mt-2 text-sm font-medium text-slate-700">Now add where you’re flying from.</p>
+          )}
+        </Hero>
 
         <section className="max-w-[1200px] mx-auto px-4 md:px-6 py-10 md:py-14">
           <TrendingDestinations
