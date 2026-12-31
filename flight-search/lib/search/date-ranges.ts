@@ -25,10 +25,11 @@ export function generateSearchDates(
   if (!ranges.length) return [];
 
   // Custom dates are searched exactly as chosen. Their ranges are whole months, so they
-  // would otherwise include days the person cannot travel.
+  // would otherwise include days the person cannot travel. A database may return them as
+  // timestamps, so only the date part is used.
   const isCustom = flexibility === 'custom' && !!customDateStart && !!customDateEnd;
-  const rangeStart = new Date((isCustom ? customDateStart : ranges[0].start) + 'T00:00:00');
-  const rangeEnd = new Date((isCustom ? customDateEnd : ranges[ranges.length - 1].end) + 'T00:00:00');
+  const rangeStart = new Date((isCustom ? customDateStart.slice(0, 10) : ranges[0].start) + 'T00:00:00');
+  const rangeEnd = new Date((isCustom ? customDateEnd.slice(0, 10) : ranges[ranges.length - 1].end) + 'T00:00:00');
 
   // Must be at least 3 days out
   const earliest = new Date();

@@ -68,6 +68,9 @@ describe('custom search dates', () => {
   it('use the chosen day when there is no Tuesday', () => {
     expect(dates('2027-02-11', '2027-02-11')).toEqual(['2027-02-11']);
   });
+  it('accept dates stored as timestamps', () => {
+    expect(dates('2027-02-03T00:00:00+00:00', '2027-02-17T00:00:00+00:00')).toEqual(['2027-02-09', '2027-02-16']);
+  });
   it('are empty when the window is over or too soon to search', () => {
     expect(dates('2026-12-01', '2027-01-02')).toEqual([]);
   });
