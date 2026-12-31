@@ -59,17 +59,17 @@ export function Nav({ activePage }: NavProps) {
   }, [accountOpen, menuOpen]);
 
   return (
-    <header className="relative z-40 bg-white border-b border-slate-200">
-      <div className="max-w-[1200px] mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-6">
+    <header className="relative z-40 bg-brand">
+      <div className="on-brand max-w-[1200px] mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-6">
         <div className="flex items-center gap-8 h-full">
-          <Logo />
+          <Logo tone="light" />
           <nav aria-label="Main" className="hidden md:flex items-stretch gap-6 h-full text-[15px] font-medium">
             {MAIN_LINKS.map((link) => (
               <Link
                 key={link.key}
                 href={link.href}
                 aria-current={activePage === link.key ? 'page' : undefined}
-                className="flex items-center border-b-2 border-transparent text-slate-600 hover:text-navy aria-[current=page]:border-brand aria-[current=page]:text-navy"
+                className="flex items-center border-b-2 border-transparent text-white hover:border-white/50 aria-[current=page]:border-white"
               >
                 {link.label}
               </Link>
@@ -84,10 +84,10 @@ export function Nav({ activePage }: NavProps) {
                 type="button"
                 onClick={() => setAccountOpen((o) => !o)}
                 aria-expanded={accountOpen}
-                className="flex items-center gap-1.5 h-10 px-3 rounded-lg text-[15px] font-medium text-slate-700 hover:bg-slate-100"
+                className="flex items-center gap-1.5 h-10 px-3 rounded-lg text-[15px] font-medium text-white hover:bg-white/15"
               >
                 <span className="max-w-44 truncate">{name}</span>
-                <ChevronDown className="w-4 h-4 text-slate-500" />
+                <ChevronDown className="w-4 h-4" />
               </button>
               {accountOpen && (
                 <div className="menu-surface absolute right-0 top-full mt-1 w-52 py-1.5 z-50">
@@ -112,7 +112,7 @@ export function Nav({ activePage }: NavProps) {
               )}
             </div>
           ) : (
-            <Link href="/login" className="btn btn-secondary btn-sm">Sign in</Link>
+            <Link href="/login" className="btn btn-sm border border-white text-white hover:bg-white hover:text-brand">Sign in</Link>
           )}
         </div>
 
@@ -121,7 +121,7 @@ export function Nav({ activePage }: NavProps) {
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-          className="md:hidden -mr-2 w-11 h-11 grid place-items-center rounded-lg text-slate-700 hover:bg-slate-100"
+          className="md:hidden -mr-2 w-11 h-11 grid place-items-center rounded-lg text-white hover:bg-white/15"
         >
           {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>

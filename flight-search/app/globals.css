@@ -45,6 +45,7 @@
   --color-brand-light: var(--brand-light);
   --color-brand-50:    var(--brand-50);
   --color-navy:        var(--navy);
+  --font-display:      var(--font-figtree);
 }
 
 :root {
@@ -81,12 +82,12 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
   /* Brand */
-  --brand:       #0b5cad;
-  --brand-dark:  #084684;
-  --brand-light: #5b9bd8;
-  --brand-50:    #ebf3fb;
-  --navy:        #0c2340;
-  --sparkline-color: #0b5cad;
+  --brand:       #2440e6;
+  --brand-dark:  #182fb8;
+  --brand-light: #8fa1ff;
+  --brand-50:    #e9edff;
+  --navy:        #0d1a5c;
+  --sparkline-color: #2440e6;
 }
 
 @layer base {
@@ -104,6 +105,9 @@
 @layer base {
   button:not(:disabled), [role='button'], select { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .on-brand :focus-visible { outline-color: #fff; }
+  .on-brand .menu-surface :focus-visible { outline-color: var(--brand); }
+  h1, h2 { font-family: var(--font-display), sans-serif; }
 }
 
 @layer components {
@@ -124,7 +128,7 @@
   .btn-secondary { @apply border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-400; }
   .btn-sm { @apply h-9 px-3.5 text-sm; }
   .panel { @apply bg-white border border-slate-200 rounded-xl; }
-  .menu-surface { @apply bg-white border border-slate-200 rounded-lg shadow-[0_8px_28px_rgba(12,35,64,0.16)]; }
+  .menu-surface { @apply bg-white border border-slate-200 rounded-lg shadow-[0_8px_28px_rgba(13,26,92,0.16)]; }
   .link { @apply font-medium text-brand hover:underline underline-offset-2; }
   .choice {
     @apply h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:border-slate-500;
