@@ -6,6 +6,15 @@ import { resolveRegionAirports } from '../geo/region-map';
 import { getAirportInfo } from '../geo/airport-lookup';
 import { getDateRanges, generateSearchDates, DateRange } from './date-ranges';
 import { mergeAndDeduplicateResults } from './result-merger';
+import {
+  ALERT_DATES_PER_DAY_REGION,
+  ALERT_DATES_PER_DAY_SINGLE,
+  MAX_DATES_PER_REGION_DESTINATION,
+  MAX_DATES_SINGLE,
+  SEARCH_REUSE_SECONDS,
+  rotateDates,
+  spreadDates,
+} from './search-budget';
 import { searchFlights } from '../serpapi/flight-search';
 import { searchFlightsTequila } from '../tequila/flight-search';
 import { getFlightOffers } from '../amadeus/flight-offers';
@@ -379,14 +388,15 @@ async function searchFlightsWithFallback(
   departureDate: string,
   returnDate?: string,
   userIp?: string,
-  cabinClass = 'economy'
+  cabinClass = 'economy',
+  reuseSeconds = SEARCH_REUSE_SECONDS
 ): Promise<{ flights: import('../serpapi/flight-search').FlightResult[]; pricePoints: PricePoint[]; dataSource: 'tequila' | 'serpapi' | 'amadeus' | 'aviasales' }> {
   const tequila = await searchFlightsTequila(origin, destination, departureDate, returnDate);
   if (tequila.flights.length > 0) {
     console.log(`[search] ${origin}→${destination} ${departureDate}: tequila (${tequila.flights.length} results)`);
     return { ...tequila, dataSource: 'tequila' };
   }
-  const serp = await searchFlights(origin, destination, departureDate, returnDate, cabinClass);
+  const serp = await searchFlights(origin, destination, departureDate, returnDate, cabinClass, reuseSeconds);
   if (serp.flights.length > 0) {
     console.log(`[search] ${origin}→${destination} ${departureDate}: serpapi (${serp.flights.length} results)`);
     return { ...serp, dataSource: 'serpapi' };
@@ -461,10 +471,13 @@ function buildResult(
 export async function orchestrateSearch(
   params: SearchParams,
   userIp?: string,
-  onBatch?: (results: SearchResult[]) => void
+  onBatch?: (results: SearchResult[]) => void,
+  options: { alertDay?: number } = {}
 ): Promise<SearchResult[]> {
   const { origin, destination, flexibility, customDateStart, customDateEnd, tripDays = 7, cabinClass = 'economy', travelers = 1, maxBudget, tripType = 'roundtrip' } = params;
   const isOneWay = tripType === 'oneway';
+  // An alert email must quote today's price, so alert checks never reuse an earlier lookup.
+  const reuseSeconds = options.alertDay !== undefined ? 0 : SEARCH_REUSE_SECONDS;
 
   const destinationCodes = await resolveDestination(destination);
   if (!destinationCodes.length) return [];
@@ -483,17 +496,23 @@ export async function orchestrateSearch(
   const isMultiDest = !!resolveRegionAirports(destination) || destinationCodes.length > 1;
   const allResults: SearchResult[] = [];
 
-  // Single-dest: weekly scan for fine-grained cheapest-day detection.
-  // Multi-dest: monthly scan (one date per month) to keep API usage reasonable across 8 destinations.
+  // Single-dest: weekly scan, thinned to MAX_DATES_SINGLE for long windows. Results show one
+  // card per month, so every month in the window still gets at least one date.
+  // Multi-dest: monthly scan, thinned to MAX_DATES_PER_REGION_DESTINATION.
   // Domestic routes: cap at 16 dates (4 months) — people book domestic closer in than
   // international, and 4 months gives a useful price curve without excessive API calls.
   const isDomestic = !isMultiDest && isDomesticRoute(origin, destinationCodes[0] ?? '');
   let searchDates = generateSearchDates(flexibility, customDateStart, customDateEnd, isMultiDest ? 28 : 7);
   if (isDomestic) searchDates = searchDates.slice(0, 16);
+  searchDates = spreadDates(searchDates, isMultiDest ? MAX_DATES_PER_REGION_DESTINATION : MAX_DATES_SINGLE);
+  if (options.alertDay !== undefined) {
+    // Alerts run every day, so each run checks the next few dates instead of all of them.
+    searchDates = rotateDates(searchDates, isMultiDest ? ALERT_DATES_PER_DAY_REGION : ALERT_DATES_PER_DAY_SINGLE, options.alertDay);
+  }
   if (!searchDates.length) return [];
 
   if (isMultiDest) {
-    // Region/multi-destination: scan one date per month for each destination, push cheapest
+    // Region/multi-destination: scan the chosen dates for each destination, push cheapest
     // per search. mergeAndDeduplicateResults keeps one per destination+month for date variety.
     // Cap at 6 destinations — airports are ordered by country diversity so first 6 span different cities.
     const targets = destinationCodes.slice(0, 6);
@@ -504,7 +523,7 @@ export async function orchestrateSearch(
 
         await Promise.all(
           searchDates.map((dep) =>
-            searchFlightsWithFallback(origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass)
+            searchFlightsWithFallback(origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass, reuseSeconds)
               .then(({ flights, pricePoints, dataSource }) => {
                 const best = flights[0];
                 if (!best) return;
@@ -523,12 +542,12 @@ export async function orchestrateSearch(
       })
     );
   } else {
-    // Single destination: scan every week, return one card per week so user sees full price curve.
+    // Single destination: one result per scanned date, reduced to the cheapest per month on return.
     const destCode = destinationCodes[0];
 
     await Promise.all(
       searchDates.map((dep) =>
-        searchFlightsWithFallback(origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass)
+        searchFlightsWithFallback(origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass, reuseSeconds)
           .then(({ flights, pricePoints, dataSource }) => {
             const best = flights[0];
             if (!best) return;

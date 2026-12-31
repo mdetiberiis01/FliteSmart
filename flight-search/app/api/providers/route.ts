@@ -5,10 +5,13 @@
  * live test search (JFK → LHR, ~30 days out) against each one that has
  * credentials configured.
  *
+ * Returns 404 on deployed builds, because every call spends paid searches.
+ *
  * Usage:  curl http://localhost:3000/api/providers | jq
  */
 
 import { NextResponse } from 'next/server';
+import { blockInProduction } from '@/lib/dev-only';
 
 interface ProviderStatus {
   configured: boolean;
@@ -98,6 +101,9 @@ async function testAviasales(dep: string, ret: string): Promise<ProviderStatus> 
 }
 
 export async function GET() {
+  const blocked = blockInProduction();
+  if (blocked) return blocked;
+
   const dep = futureDate(30);
   const ret = futureDate(37);
 

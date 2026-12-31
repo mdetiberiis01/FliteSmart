@@ -1,0 +1,42 @@
+/**
+ * Limits on how many paid provider lookups one action may trigger.
+ * SerpApi's $25 plan includes 1,000 searches a month, so these are the main cost control.
+ */
+
+/** One destination: 18 keeps every week of a season, and every third week of a year. */
+export const MAX_DATES_SINGLE = 18;
+
+/** Region or "anywhere": 6 dates for each of 6 destinations, 36 lookups at most. */
+export const MAX_DATES_PER_REGION_DESTINATION = 6;
+
+/** Each daily alert check looks at a few dates, and moves on to the next few tomorrow. */
+export const ALERT_DATES_PER_DAY_SINGLE = 3;
+export const ALERT_DATES_PER_DAY_REGION = 1;
+
+/** How long an identical provider lookup is reused before it is paid for again. */
+export const SEARCH_REUSE_SECONDS = 12 * 60 * 60;
+export const TRENDING_REUSE_SECONDS = 3 * 24 * 60 * 60;
+
+/** Picks up to `max` dates spread evenly across the list, always keeping the first and last. */
+export function spreadDates(dates: string[], max: number): string[] {
+  if (dates.length <= max) return dates;
+  if (max <= 1) return dates.slice(0, Math.max(max, 0));
+  const step = (dates.length - 1) / (max - 1);
+  return Array.from({ length: max }, (_, i) => dates[Math.round(i * step)]);
+}
+
+/**
+ * Picks the dates to check on a given day. Every date is covered once per cycle. Each
+ * cycle starts one slice later, so an alert that only runs every other day (after an
+ * email, the next day is skipped) still reaches all of its dates.
+ */
+export function rotateDates(dates: string[], perDay: number, dayNumber: number): string[] {
+  if (dates.length <= perDay) return dates;
+  const slices = Math.ceil(dates.length / perDay);
+  const start = ((dayNumber + Math.floor(dayNumber / slices)) % slices) * perDay;
+  return dates.slice(start, start + perDay);
+}
+
+export function dayNumber(now = new Date()): number {
+  return Math.floor(now.getTime() / (24 * 60 * 60 * 1000));
+}

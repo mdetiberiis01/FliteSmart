@@ -5,10 +5,9 @@ import { SearchParams } from '@/types/search';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 
-export function useSearchForm() {
+export function useSearchForm(initial?: Partial<SearchParams>) {
   const router = useRouter();
   const { user } = useAuth();
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState<SearchParams>({
@@ -20,6 +19,7 @@ export function useSearchForm() {
     tripType: 'roundtrip',
     travelers: 1,
     cabinClass: 'economy',
+    ...initial,
   });
 
   // Auto-fill origin from home airport when user loads (only if origin is still empty)
@@ -37,33 +37,35 @@ export function useSearchForm() {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.origin || !form.destination) {
-      setError('Please enter both origin and destination');
+      setError(!form.origin && !form.destination ? 'Enter where you’re flying from and to.' : !form.origin ? 'Enter where you’re flying from.' : 'Enter where you’re flying to.');
+      return;
+    }
+    if (form.flexibility === 'custom' && (!form.customDateStart || !form.customDateEnd)) {
+      setError('Pick your earliest and latest dates.');
       return;
     }
 
     setError(null);
-    setIsLoading(true);
 
     // Navigate to results page with search params
     const params = new URLSearchParams({
       origin: form.origin,
       originName: form.originName || form.origin,
       destination: form.destination,
+      ...(form.destinationLabel && { destinationLabel: form.destinationLabel }),
       flexibility: form.flexibility,
       tripType: form.tripType ?? 'roundtrip',
       tripDays: String(form.tripDays ?? 7),
       cabinClass: form.cabinClass ?? 'economy',
       travelers: String(form.travelers ?? 1),
-      ...(form.customDateStart && { customDateStart: form.customDateStart }),
-      ...(form.customDateEnd && { customDateEnd: form.customDateEnd }),
+      ...(form.flexibility === 'custom' && { customDateStart: form.customDateStart!, customDateEnd: form.customDateEnd! }),
     });
 
     router.push(`/results?${params.toString()}`);
-    setIsLoading(false);
   }
 
-  return { form, updateField, handleSubmit, isLoading, error };
+  return { form, updateField, handleSubmit, error };
 }

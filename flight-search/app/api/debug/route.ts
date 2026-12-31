@@ -5,9 +5,11 @@
  * and returns the raw response so you can see exactly what's coming back.
  *
  * Open this URL in your browser while the dev server is running.
+ * Returns 404 on deployed builds, because every call spends paid searches.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { blockInProduction } from '@/lib/dev-only';
 
 function futureDate(days: number) {
   const d = new Date();
@@ -16,6 +18,9 @@ function futureDate(days: number) {
 }
 
 export async function GET(req: NextRequest) {
+  const blocked = blockInProduction();
+  if (blocked) return blocked;
+
   const { searchParams } = new URL(req.url);
   const from = searchParams.get('from') ?? 'JFK';
   const to   = searchParams.get('to')   ?? 'LHR';

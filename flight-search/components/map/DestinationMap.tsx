@@ -7,8 +7,8 @@ import { SearchResult } from '@/types/search';
 const MapInner = dynamic(() => import('./MapInner'), {
   ssr: false,
   loading: () => (
-    <div className="h-64 glass-card rounded-2xl flex items-center justify-center text-black/40 dark:text-white/40">
-      Loading map...
+    <div className="h-64 panel flex items-center justify-center text-sm text-slate-600">
+      Loading map…
     </div>
   ),
 });

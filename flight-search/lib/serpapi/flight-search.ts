@@ -1,5 +1,6 @@
 import { SerpApiFlightsResponse } from '@/types/serpapi';
 import { PricePoint } from '@/types/search';
+import { SEARCH_REUSE_SECONDS } from '../search/search-budget';
 
 const SERPAPI_KEY = process.env.SERPAPI_KEY || '';
 
@@ -46,8 +47,9 @@ function shiftDate(date: string, days: number): string {
 async function fetchOnce(
   origin: string, destination: string,
   departureDate: string, returnDate: string | undefined,
-  cabinClass: string
-): Promise<SerpApiFlightsResponse | null> {
+  cabinClass: string,
+  reuseSeconds: number
+): Promise<{ failed: boolean; data: SerpApiFlightsResponse | null }> {
   const url = new URL('https://serpapi.com/search');
   url.searchParams.set('engine', 'google_flights');
   url.searchParams.set('departure_id', origin);
@@ -65,17 +67,25 @@ async function fetchOnce(
   url.searchParams.set('gl', 'us');
   url.searchParams.set('api_key', SERPAPI_KEY);
 
-  const response = await fetch(url.toString());
+  // Successful responses are shared between requests, so repeating a search is free.
+  // Next.js serves an expired copy once before refreshing it. The time window is a header,
+  // and so part of the cache key, which means a copy from an earlier window is never matched.
+  const response = await fetch(url.toString(), reuseSeconds > 0
+    ? {
+        next: { revalidate: reuseSeconds },
+        headers: { 'X-Reuse-Window': `${reuseSeconds}-${Math.floor(Date.now() / (reuseSeconds * 1000))}` },
+      }
+    : { cache: 'no-store' });
   if (!response.ok) {
     console.error('[serpapi]', response.status, await response.text().catch(() => ''));
-    return null;
+    return { failed: true, data: null };
   }
   const data: SerpApiFlightsResponse = await response.json();
   if (data.error) {
     console.error('[serpapi] error:', data.error);
-    return null;
+    return { failed: false, data: null };
   }
-  return data;
+  return { failed: false, data };
 }
 
 export async function searchFlights(
@@ -83,7 +93,8 @@ export async function searchFlights(
   destination: string,
   departureDate: string,
   returnDate?: string,
-  cabinClass = 'economy'
+  cabinClass = 'economy',
+  reuseSeconds = SEARCH_REUSE_SECONDS
 ): Promise<{ flights: FlightResult[]; pricePoints: PricePoint[] }> {
   if (!SERPAPI_KEY) {
     console.error('[serpapi] SERPAPI_KEY is not set — no live flight data will be returned');
@@ -91,12 +102,17 @@ export async function searchFlights(
   }
 
   try {
-    // If the exact date has no indexed flights, try +2 and +4 days before giving up
+    // If the exact date has no indexed flights, try once more two days later. A failed
+    // request (bad key, out of searches) would fail again, so it is not retried.
     let data: SerpApiFlightsResponse | null = null;
-    for (const offset of [0, 2, 4]) {
+    let searchedReturn = returnDate;
+    for (const offset of [0, 2]) {
       const dep = shiftDate(departureDate, offset);
       const ret = returnDate ? shiftDate(returnDate, offset) : undefined;
-      data = await fetchOnce(origin, destination, dep, ret, cabinClass);
+      const attempt = await fetchOnce(origin, destination, dep, ret, cabinClass, reuseSeconds);
+      data = attempt.data;
+      searchedReturn = ret;
+      if (attempt.failed) break;
       const count = (data?.best_flights?.length ?? 0) + (data?.other_flights?.length ?? 0);
       if (count > 0) break;
     }
@@ -142,7 +158,7 @@ export async function searchFlights(
             ? parseInt(firstLeg.departure_airport.time.split(' ')[1]?.split(':')[0] ?? '0', 10)
             : undefined,
           arrivalHour,
-          returnDate,
+          returnDate: searchedReturn,
           returnDepartureHour,
           returnArrivalHour,
           bookingUrl: googleFlightsUrl,

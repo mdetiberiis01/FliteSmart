@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { SearchResult } from '@/types/search';
 import { formatPrice } from '@/lib/utils/format-price';
 
@@ -62,7 +62,7 @@ const AIRLINE_NAMES: Record<string, string> = {
   AA: 'American', DL: 'Delta', UA: 'United', WN: 'Southwest',
   B6: 'JetBlue', AS: 'Alaska', NK: 'Spirit', F9: 'Frontier',
   G4: 'Allegiant', SY: 'Sun Country', BA: 'British Airways',
-  AF: 'Air France', LH: 'Lufthansa', EK: 'Emirates', QR: 'Qatar',
+  KL: 'KLM', AF: 'Air France', LH: 'Lufthansa', EK: 'Emirates', QR: 'Qatar',
   SQ: 'Singapore', CX: 'Cathay', JL: 'Japan Air', NH: 'ANA',
   KE: 'Korean Air', TK: 'Turkish', IB: 'Iberia', AZ: 'ITA',
 };
@@ -70,8 +70,8 @@ const AIRLINE_NAMES: Record<string, string> = {
 interface SectionProps { title: string; children: React.ReactNode }
 function Section({ title, children }: SectionProps) {
   return (
-    <div className="py-4 border-b border-slate-100 last:border-0">
-      <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">{title}</h3>
+    <div className="py-4 border-t border-slate-200">
+      <h3 className="text-sm font-semibold text-slate-900 mb-2.5">{title}</h3>
       {children}
     </div>
   );
@@ -85,9 +85,9 @@ interface CheckRowProps {
 }
 function CheckRow({ label, count, checked, onChange }: CheckRowProps) {
   return (
-    <label className="flex items-center gap-2.5 py-1 cursor-pointer group">
-      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${
-        checked ? 'bg-brand border-brand' : 'border-slate-300 group-hover:border-brand'
+    <label className="flex items-center gap-2.5 py-1.5 cursor-pointer group has-focus-visible:outline-2 outline-brand rounded">
+      <div className={`w-[18px] h-[18px] rounded border flex items-center justify-center shrink-0 transition-colors ${
+        checked ? 'bg-brand border-brand' : 'border-slate-400 group-hover:border-brand'
       }`}>
         {checked && (
           <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
@@ -97,39 +97,39 @@ function CheckRow({ label, count, checked, onChange }: CheckRowProps) {
       </div>
       <input type="checkbox" className="sr-only" checked={checked} onChange={e => onChange(e.target.checked)} />
       <span className="flex-1 text-sm text-slate-700">{label}</span>
-      {count !== undefined && <span className="text-xs text-slate-400 tabular-nums">{count}</span>}
+      {count !== undefined && <span className="text-[13px] text-slate-600 tabular-nums">{count}</span>}
     </label>
   );
 }
 
 interface RangeProps {
+  label: string;
   min: number; max: number; value: number;
   clampMin?: number;
   onChange: (v: number) => void;
   format: (v: number) => string;
   isMax?: boolean;
 }
-function RangeSlider({ min, max, value, clampMin, onChange, format, isMax }: RangeProps) {
+function RangeSlider({ label, min, max, value, clampMin, onChange, format, isMax }: RangeProps) {
   // pct uses min=0 so the visual position of clampMin is proportional to the full range
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   return (
     <div>
       <div className="relative h-5 mb-1">
-        <div className="absolute top-1.5 left-0 right-0 h-2 bg-slate-100 rounded-full" />
-        <div className="absolute top-1.5 h-2 bg-brand rounded-full"
+        <div className="absolute top-2 left-0 right-0 h-1 bg-slate-200 rounded-full" />
+        <div className="absolute top-2 h-1 bg-brand rounded-full"
           style={isMax ? { left: 0, right: `${100 - pct}%` } : { left: `${pct}%`, right: 0 }} />
         <input
-          type="range" min={clampMin ?? min} max={max} value={value}
+          type="range" aria-label={label} aria-valuetext={format(value)} min={clampMin ?? min} max={max} value={value}
           onChange={e => onChange(Number(e.target.value))}
-          style={{ accentColor: '#0077b6' }}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          className="peer absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
         <div
-          className="absolute top-0 w-5 h-5 bg-white border-2 border-brand rounded-full shadow-sm pointer-events-none"
+          className="absolute top-0 w-5 h-5 bg-white border-2 border-brand rounded-full shadow-sm pointer-events-none peer-focus-visible:outline-2 outline-offset-2 outline-brand"
           style={{ left: `calc(${pct}% - 10px)` }}
         />
       </div>
-      <div className="text-xs text-slate-500 text-right">{format(value)}</div>
+      <div className="text-[13px] text-slate-700 text-right">{format(value)}</div>
     </div>
   );
 }
@@ -145,9 +145,11 @@ function TimeRangeSlider({ from, to, onChange, minFrom = 0 }: TimeRangeProps) {
   const fromRef = useRef(from);
   const toRef = useRef(to);
   const minFromRef = useRef(minFrom);
-  fromRef.current = from;
-  toRef.current = to;
-  minFromRef.current = minFrom;
+  useEffect(() => {
+    fromRef.current = from;
+    toRef.current = to;
+    minFromRef.current = minFrom;
+  }, [from, to, minFrom]);
 
   const clampedFrom = Math.max(minFrom, from);
   const pctFrom = (clampedFrom / 23) * 100;
@@ -205,9 +207,9 @@ function TimeRangeSlider({ from, to, onChange, minFrom = 0 }: TimeRangeProps) {
         className="relative h-6 mb-2 cursor-pointer select-none"
         onClick={handleTrackClick}
       >
-        <div className="absolute left-0 right-0 top-2.5 h-1.5 bg-slate-100 rounded-full pointer-events-none" />
+        <div className="absolute left-0 right-0 top-2.5 h-1 bg-slate-200 rounded-full pointer-events-none" />
         <div
-          className="absolute top-2.5 h-1.5 bg-brand rounded-full pointer-events-none"
+          className="absolute top-2.5 h-1 bg-brand rounded-full pointer-events-none"
           style={{ left: `${pctFrom}%`, right: `${100 - pctTo}%` }}
         />
         {/* From thumb */}
@@ -227,9 +229,8 @@ function TimeRangeSlider({ from, to, onChange, minFrom = 0 }: TimeRangeProps) {
           onTouchStart={(e) => { e.stopPropagation(); startDrag('to'); }}
         />
       </div>
-      <div className="flex justify-between text-xs text-slate-500">
+      <div className="flex justify-between text-[13px] text-slate-700">
         <span>{fmtHour(clampedFrom)}</span>
-        <span className="text-slate-300">–</span>
         <span>{fmtHour(to)}</span>
       </div>
     </div>
@@ -317,14 +318,14 @@ export function FilterPanel({ results, filters, onChange }: Props) {
 
   return (
     <div className="w-full">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-sm font-semibold text-slate-900">
+      <div className="flex items-center justify-between pb-3">
+        <span className="text-base font-semibold text-slate-900">
           Filters {activeCount > 0 && <span className="text-brand">({activeCount})</span>}
         </span>
         {activeCount > 0 && (
           <button
             onClick={() => onChange(defaultFilters)}
-            className="text-xs text-slate-400 hover:text-brand transition-colors"
+            className="link text-sm"
           >
             Clear all
           </button>
@@ -365,8 +366,8 @@ export function FilterPanel({ results, filters, onChange }: Props) {
             minFrom={minArrFrom}
           />
           {minArrFrom > 0 && (
-            <p className="text-[10px] text-slate-400 mt-1.5">
-              Earliest arrival based on min flight time
+            <p className="text-[13px] text-slate-600 mt-1.5">
+              Based on the shortest flight
             </p>
           )}
         </Section>
@@ -376,6 +377,7 @@ export function FilterPanel({ results, filters, onChange }: Props) {
       {stats.maxPrice > stats.minPrice && (
         <Section title="Max price">
           <RangeSlider
+            label="Max price"
             min={stats.minPrice}
             max={stats.maxPrice}
             value={filters.maxPrice === Infinity ? stats.maxPrice : filters.maxPrice}
@@ -390,6 +392,7 @@ export function FilterPanel({ results, filters, onChange }: Props) {
       {stats.maxDuration > 0 && (
         <Section title="Max duration">
           <RangeSlider
+            label="Max duration"
             min={0}
             max={stats.maxDuration}
             clampMin={stats.minDuration}
@@ -407,7 +410,7 @@ export function FilterPanel({ results, filters, onChange }: Props) {
           {stats.airlines.map(([code, count]) => (
             <CheckRow
               key={code}
-              label={AIRLINE_NAMES[code] ?? code}
+              label={AIRLINE_NAMES[code] ?? (results.find(r => r.airlineCode === code)?.airline || code)}
               count={count}
               checked={filters.airlines.includes(code)}
               onChange={() => toggleAirline(code)}

@@ -13,7 +13,7 @@ export interface TrendingDest {
   city: string;
   country: string;
   destination: string;
-  price: number;
+  price?: number;
   photo: string;
   tag?: string;
   bookingUrl?: string;
@@ -22,12 +22,12 @@ export interface TrendingDest {
 }
 
 const STATIC_TRENDING: TrendingDest[] = [
-  { city: 'Tokyo',     country: 'Japan',     destination: 'Tokyo',     price: 689, photo: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=600&q=80', tag: 'Popular' },
-  { city: 'Bali',      country: 'Indonesia', destination: 'Bali',      price: 520, photo: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=600&q=80', tag: 'Trending' },
-  { city: 'Paris',     country: 'France',    destination: 'Paris',     price: 430, photo: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=600&q=80' },
-  { city: 'Barcelona', country: 'Spain',     destination: 'Barcelona', price: 415, photo: 'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?w=600&q=80', tag: 'Hot deal' },
-  { city: 'London',    country: 'UK',        destination: 'London',    price: 380, photo: 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=600&q=80' },
-  { city: 'Dubai',     country: 'UAE',       destination: 'Dubai',     price: 560, photo: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=600&q=80' },
+  { city: 'Tokyo',     country: 'Japan',     destination: 'Tokyo', photo: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=800&q=75' },
+  { city: 'Bali',      country: 'Indonesia', destination: 'Bali', photo: 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?w=800&q=75' },
+  { city: 'Paris',     country: 'France',    destination: 'Paris', photo: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=800&q=75' },
+  { city: 'Barcelona', country: 'Spain',     destination: 'Barcelona', photo: 'https://images.unsplash.com/photo-1539037116277-4db20889f2d4?w=800&q=75' },
+  { city: 'London',    country: 'UK',        destination: 'London', photo: 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=800&q=75' },
+  { city: 'Dubai',     country: 'UAE',       destination: 'Dubai', photo: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=800&q=75' },
 ];
 
 interface Props {
@@ -37,94 +37,51 @@ interface Props {
 }
 
 export function TrendingDestinations({ onSelect, origin, originName }: Props) {
-  const [destinations, setDestinations] = useState<TrendingDest[]>(STATIC_TRENDING);
-  const [loading, setLoading] = useState(false);
+  const [fetched, setFetched] = useState<{ origin: string; destinations: TrendingDest[] } | null>(null);
 
   useEffect(() => {
-    if (!origin) {
-      setDestinations(STATIC_TRENDING);
-      return;
-    }
-
+    if (!origin) return;
     let cancelled = false;
-    setLoading(true);
-
+    const finish = (destinations: TrendingDest[]) => { if (!cancelled) setFetched({ origin, destinations }); };
     fetch(`/api/trending-flights?origin=${encodeURIComponent(origin)}`)
       .then((r) => r.json())
-      .then((data) => {
-        if (cancelled) return;
-        if (data.destinations?.length >= 3) {
-          setDestinations(data.destinations);
-        } else {
-          setDestinations(STATIC_TRENDING);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setDestinations(STATIC_TRENDING);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
+      .then((data) => finish(data.destinations?.length >= 3 ? data.destinations : []))
+      .catch(() => finish([]));
     return () => { cancelled = true; };
   }, [origin]);
 
-  const displayLabel = originName || origin;
-  const headerLabel = displayLabel && !loading
-    ? `Great Deals from ${displayLabel}`
-    : 'Trending destinations';
+  const loading = Boolean(origin) && fetched?.origin !== origin;
+  const fares = fetched && fetched.origin === origin ? fetched.destinations : [];
+  const destinations = fares.length ? fares : STATIC_TRENDING;
+  const live = fares.length > 0;
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-5">
-        <h2 className="text-lg font-bold text-slate-900">{headerLabel}</h2>
-        <span className="text-xs text-slate-400 font-medium uppercase tracking-wide">
-          Tap to book
-        </span>
-      </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {loading
-          ? Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-36 rounded-xl bg-slate-200 animate-pulse" />
-            ))
-          : destinations.map((dest) => (
-              <button
-                key={dest.city}
-                onClick={() => onSelect(dest)}
-                className="group relative h-36 rounded-xl shadow-md hover:shadow-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-brand text-left"
-                style={{ overflow: 'visible' }}
-              >
-                {/* Tooltip — outside the clipping wrapper so it can overflow the card */}
-                {formatDateRange(dest.departureDate, dest.returnDate) && (
-                  <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-                    <div className="whitespace-nowrap rounded-lg bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
-                      {formatDateRange(dest.departureDate, dest.returnDate)}
-                    </div>
-                    <div className="mx-auto w-2 h-2 bg-slate-900/90 rotate-45 -mt-1" />
-                  </div>
-                )}
-                {/* Inner wrapper clips image + overlays to rounded corners */}
-                <div className="absolute inset-0 rounded-xl overflow-hidden">
-                  <img
-                    src={dest.photo}
-                    alt={dest.city}
-                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                  {dest.tag && (
-                    <span className="absolute top-2 left-2 text-[10px] font-semibold uppercase tracking-wide bg-brand text-white px-2 py-0.5 rounded-full">
-                      {dest.tag}
-                    </span>
-                  )}
-                  <div className="absolute bottom-0 left-0 right-0 p-3">
-                    <p className="text-white font-bold text-sm leading-tight">{dest.city}</p>
-                    <p className="text-white/70 text-xs">{dest.country}</p>
-                    <p className="text-[#48cae4] font-semibold text-sm mt-0.5">from ${dest.price}</p>
-                  </div>
-                </div>
-              </button>
-            ))}
-      </div>
+      <h2 className="text-2xl font-bold text-navy tracking-tight">
+        {live ? `Low fares from ${originName || origin}` : 'Popular destinations'}
+      </h2>
+      <p className="mt-1 mb-5 text-[15px] text-slate-600">
+        {live ? 'Round trips for one week. Prices were checked in the last few days and can change.' : 'Pick a city to see its cheapest dates.'}
+      </p>
+      <ul className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-6 md:gap-x-6" aria-busy={loading}>
+        {destinations.map((dest) => (
+          <li key={dest.city}>
+            <button type="button" onClick={() => onSelect(dest)} className="group block w-full text-left rounded-xl">
+              <span className="block aspect-[3/2] rounded-xl overflow-hidden bg-slate-200">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={dest.photo} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} className="w-full h-full object-cover" />
+              </span>
+              <span className="mt-2.5 flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="text-base font-semibold text-slate-900 group-hover:text-brand group-hover:underline underline-offset-2">{dest.city}</span>
+                {dest.price && <span className="text-base font-semibold text-slate-900 tabular-nums">${dest.price}</span>}
+              </span>
+              <span className="block text-sm text-slate-600">
+                {formatDateRange(dest.departureDate, dest.returnDate) ?? dest.country}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
