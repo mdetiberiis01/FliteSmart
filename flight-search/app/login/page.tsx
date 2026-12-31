@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { signIn } from '@/lib/supabase/auth';
 import { Nav } from '@/components/ui/Nav';
+import { Footer } from '@/components/ui/Footer';
 
 function LoginForm() {
   const router = useRouter();
@@ -15,9 +16,6 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  const inputClass =
-    'w-full bg-slate-100 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent transition';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,28 +41,28 @@ function LoginForm() {
         </div>
       )}
 
-      <div className="text-center mb-10">
-        <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Sign in</h1>
-        <p className="text-slate-500 text-sm">Welcome back — manage your price alerts.</p>
+      <div className="mb-6">
+        <h1 className="text-2xl md:text-3xl font-bold text-navy tracking-tight mb-1.5">Sign in</h1>
+        <p className="text-[15px] text-slate-600">Manage your price alerts and saved flights.</p>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-8">
+      <div className="panel p-6 md:p-8">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm text-slate-600 mb-1">Email</label>
+            <label className="label">Email</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className={inputClass}
+              className="field"
             />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block text-sm text-slate-600">Password</label>
-              <Link href="/forgot-password" className="text-xs text-slate-400 hover:text-slate-900 transition">
+              <label className="text-[13px] font-medium text-slate-700">Password</label>
+              <Link href="/forgot-password" className="text-xs text-slate-600 hover:text-slate-900 transition">
                 Forgot password?
               </Link>
             </div>
@@ -74,22 +72,22 @@ function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className={inputClass}
+              className="field"
             />
           </div>
 
-          {error && <p className="text-red-500 text-sm">{error}</p>}
+          {error && <p className="text-sm font-medium text-red-700">{error}</p>}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-brand text-white font-semibold text-sm hover:bg-brand-dark transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-primary w-full"
           >
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
+        <p className="mt-6 text-center text-sm text-slate-600">
           Don&apos;t have an account?{' '}
           <Link href="/alerts" className="text-slate-900 underline underline-offset-2">
             Sign up
@@ -106,15 +104,13 @@ export default function LoginPage() {
 
       <Nav />
 
-      <section className="bg-slate-50 border-b border-slate-200 pt-16 pb-24 px-4 flex-1">
-        <Suspense fallback={<div className="max-w-md mx-auto text-center text-slate-400 text-sm">Loading…</div>}>
+      <section className="bg-slate-100 px-4 py-10 md:py-14 flex-1">
+        <Suspense fallback={<div className="max-w-md mx-auto text-center text-slate-600 text-sm">Loading…</div>}>
           <LoginForm />
         </Suspense>
       </section>
 
-      <footer className="border-t border-slate-200 py-8 px-6 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} FliteSmart · Prices sourced via Kiwi.com · Not affiliated with any airline
-      </footer>
+      <Footer />
 
     </div>
   );

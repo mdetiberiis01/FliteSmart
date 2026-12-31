@@ -1,159 +1,75 @@
 'use client';
 
+import { useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { SearchResult } from '@/types/search';
-import { formatPrice, formatDuration } from '@/lib/utils/format-price';
+import { getBookingLink } from '@/lib/booking/booking-link';
+import { formatPrice } from '@/lib/utils/format-price';
 import { DealBadge } from './DealBadge';
-import { AirlineLogo } from './AirlineLogo';
-import { BaggageInfo } from './BaggageInfo';
-import { RouteBar } from './RouteBar';
-import { motion } from 'framer-motion';
+import { FlightLegs } from './FlightLegs';
+import { PriceHistory } from './PriceHistory';
 
-interface Props {
+export interface FlightResultProps {
   result: SearchResult;
-  index: number;
   cabinClass?: string;
   travelers?: number;
   tripType?: 'roundtrip' | 'oneway';
 }
 
-function formatLegDate(dateStr: string): string {
-  if (!dateStr) return '';
-  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function fmtHour(h: number): string {
-  if (h === 0) return '12am';
-  if (h < 12) return `${h}am`;
-  if (h === 12) return '12pm';
-  return `${h - 12}pm`;
-}
-
-
-const GOOGLE_CABIN: Record<string, string> = { economy: 'e', premium_economy: 'p', business: 'b', first: 'f' };
-
-export function FlightRow({ result, index, cabinClass = 'economy', travelers = 1, tripType = 'roundtrip' }: Props) {
-  const isOneWay = tripType === 'oneway';
-  function handleClick() {
-    const origin = result.origin || '';
-    const dest = result.destination || '';
-    const dep = result.departureDate || '';
-    const cabin = GOOGLE_CABIN[cabinClass] ?? 'e';
-    const url = result.bookingUrl?.startsWith('https://www.google.com')
-      ? result.bookingUrl
-      : `https://www.google.com/flights#search;f=${origin};t=${dest};d=${dep};tt=${cabin};tc=${travelers}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-  }
+export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip' }: FlightResultProps) {
+  const [showHistory, setShowHistory] = useState(false);
+  const historyId = useId();
+  const link = getBookingLink(result, cabinClass, travelers);
+  const city = result.destinationCity || result.destination;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay: index * 0.04 }}
-      onClick={handleClick}
-      className="bg-white rounded-xl border border-slate-200 hover:border-slate-300 transition-all hover:shadow-md hover:shadow-slate-100 group cursor-pointer"
-    >
-      <div className="flex items-stretch gap-0">
-
-        {/* ── Left: destination name + mobile flight times ── */}
-        <div className="px-2 sm:px-3 py-3 flex flex-col justify-center w-28 sm:w-36 shrink-0 border-r border-slate-100">
-          {/* Outbound time — mobile only, above city */}
-          {result.departureHour !== undefined && result.arrivalHour !== undefined && (
-            <span className="sm:hidden block text-[10px] text-slate-400 tabular-nums mb-1 leading-tight text-right">
-              {fmtHour(result.departureHour)} → {fmtHour(result.arrivalHour)}
-            </span>
-          )}
-          <div className="font-semibold text-slate-900 text-xs sm:text-sm leading-tight break-words">
-            {result.destinationCity || result.destination}
-          </div>
-          <div className="text-xs text-slate-400 break-words mt-0.5">
-            {result.destinationCountry}
-          </div>
-          {/* Return time — mobile only, below country */}
-          {!isOneWay && result.returnDepartureHour !== undefined && result.returnArrivalHour !== undefined && (
-            <span className="sm:hidden block text-[10px] text-slate-400 tabular-nums mt-1 leading-tight text-right">
-              {fmtHour(result.returnDepartureHour)} → {fmtHour(result.returnArrivalHour)}
-            </span>
+    <article className="panel hover:border-slate-400 transition-colors">
+      <div className="flex flex-col sm:flex-row">
+        <div className="flex-1 min-w-0 p-4 sm:p-5">
+          <h3 className="mb-3 text-[15px] text-slate-600">
+            <span className="font-semibold text-slate-900">{city}</span>
+            {result.destinationCountry && `, ${result.destinationCountry}`}
+          </h3>
+          <FlightLegs result={result} oneWay={tripType === 'oneway'} />
+          {result.priceHistory.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setShowHistory((s) => !s)}
+              aria-expanded={showHistory}
+              aria-controls={historyId}
+              className="mt-3 -mb-1 h-8 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline underline-offset-2"
+            >
+              Price history
+              <ChevronDown className={`w-4 h-4 ${showHistory ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
           )}
         </div>
 
-        {/* ── Middle: flight legs ── */}
-        <div className={`flex-1 min-w-0 divide-y divide-slate-100${isOneWay ? ' flex flex-col justify-center' : ''}`}>
-
-          {/* Outbound leg */}
-          <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-4 py-2.5">
-            <AirlineLogo code={result.airlineCode} size={24} />
-            <div className="flex-1 min-w-0">
-              <RouteBar
-                from={result.origin}
-                to={result.destination}
-                stops={result.stops}
-                layovers={result.layovers}
-                layoverDurations={result.layoverDurations}
-                fromDate={formatLegDate(result.departureDate)}
-              />
-            </div>
-            <div className="shrink-0 hidden sm:flex flex-col items-end gap-0.5">
-              {result.duration && (
-                <span className="text-xs text-slate-400 tabular-nums">
-                  {formatDuration(result.duration)}
-                </span>
-              )}
-              {result.departureHour !== undefined && result.arrivalHour !== undefined && (
-                <span className="text-xs text-slate-400 tabular-nums">
-                  {fmtHour(result.departureHour)} → {fmtHour(result.arrivalHour)}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Return leg (round-trip only) */}
-          {!isOneWay && result.returnDate && (
-            <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-4 py-2.5">
-              <AirlineLogo code={result.airlineCode} size={24} />
-              <div className="flex-1 min-w-0">
-                <RouteBar
-                  from={result.destination}
-                  to={result.origin}
-                  stops={result.stops}
-                  layovers={result.layovers}
-                  layoverDurations={result.layoverDurations}
-                  fromDate={formatLegDate(result.returnDate)}
-                />
-              </div>
-              <div className="shrink-0 hidden sm:flex flex-col items-end gap-0.5">
-                {result.duration && (
-                  <span className="text-xs text-slate-400 tabular-nums">
-                    {formatDuration(result.duration)}
-                  </span>
-                )}
-                {result.returnDepartureHour !== undefined && result.returnArrivalHour !== undefined && (
-                  <span className="text-xs text-slate-400 tabular-nums">
-                    {fmtHour(result.returnDepartureHour)} → {fmtHour(result.returnArrivalHour)}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ── Right: baggage + price + CTA ── */}
-        <div className="flex flex-col items-end justify-center gap-1.5 px-2 py-2 sm:px-3 sm:py-3 border-l border-slate-100 shrink-0">
-          <BaggageInfo carryOn={1} checked={0} />
-          <div className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
-            {formatPrice(result.price, result.currency)}
-          </div>
-          <div className="flex items-center gap-1.5">
+        <div className="flex sm:flex-col items-center sm:items-stretch justify-between sm:justify-center gap-3 sm:w-48 p-4 sm:p-5 border-t sm:border-t-0 sm:border-l border-slate-200">
+          <div>
             <DealBadge rating={result.dealRating} percent={result.dealPercent} />
-            <span className="text-xs font-medium text-slate-500 group-hover:text-brand transition-colors">
-              Book →
-            </span>
+            <p className="mt-1 text-2xl leading-8 font-bold text-slate-900 tabular-nums">{formatPrice(result.price, result.currency)}</p>
+            <p className="text-[13px] leading-5 text-slate-600">per person</p>
+          </div>
+          <div className="sm:text-center">
+            <a
+              href={link.url}
+              target="_blank"
+              rel={link.isPartner ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
+              aria-label={`View deal to ${city} for ${formatPrice(result.price, result.currency)} on ${link.siteName}`}
+              className="btn btn-primary sm:w-full"
+            >
+              View deal
+            </a>
+            <p className="mt-1 text-center text-xs text-slate-600">{link.siteName}</p>
           </div>
         </div>
-
       </div>
-    </motion.div>
+      {showHistory && (
+        <div id={historyId} className="border-t border-slate-200 p-4 sm:p-5">
+          <PriceHistory result={result} />
+        </div>
+      )}
+    </article>
   );
 }

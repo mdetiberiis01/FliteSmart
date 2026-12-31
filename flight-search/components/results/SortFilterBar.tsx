@@ -1,94 +1,63 @@
 'use client';
 
-export type SortKey = 'price' | 'date' | 'duration' | 'stops' | 'deal';
-export type SortDir = 'asc' | 'desc';
+import { LayoutGrid, List } from 'lucide-react';
+
+export type SortKey = 'price' | 'deal' | 'duration' | 'date' | 'stops';
 export type ViewMode = 'tiles' | 'list';
 
+export interface SortTab { key: SortKey; label: string; hint: string }
+
 interface Props {
+  tabs: SortTab[];
   sortBy: SortKey;
-  sortDir: SortDir;
-  onSortChange: (key: SortKey, dir: SortDir) => void;
+  onSortChange: (key: SortKey) => void;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
 }
 
-const SORT_OPTIONS: { key: SortKey; labelAsc: string; labelDesc: string; bidirectional: boolean }[] = [
-  { key: 'price',    labelAsc: 'Price ↑',   labelDesc: 'Price ↓',  bidirectional: true },
-  { key: 'date',     labelAsc: 'Date ↑',    labelDesc: 'Date ↓',   bidirectional: true },
-  { key: 'duration', labelAsc: 'Shortest',  labelDesc: 'Longest',  bidirectional: false },
-  { key: 'stops',    labelAsc: 'Fewest stops', labelDesc: 'Fewest stops', bidirectional: false },
-  { key: 'deal',     labelAsc: 'Best deal', labelDesc: 'Best deal', bidirectional: false },
-];
-
-export function SortFilterBar({
-  sortBy,
-  sortDir,
-  onSortChange,
-  viewMode,
-  onViewModeChange,
-}: Props) {
-  function handleSortClick(key: SortKey, bidirectional: boolean) {
-    if (sortBy === key && bidirectional) {
-      onSortChange(key, sortDir === 'asc' ? 'desc' : 'asc');
-    } else {
-      onSortChange(key, 'asc');
-    }
-  }
-
+/** The main sorts show what each one gets you; the rest sit in a menu. */
+export function SortFilterBar({ tabs, sortBy, onSortChange, viewMode, onViewModeChange }: Props) {
+  const inMenu = !tabs.some((t) => t.key === sortBy);
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-6">
-      {/* Sort */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-slate-400 text-xs shrink-0">Sort:</span>
-        {SORT_OPTIONS.map(({ key, labelAsc, labelDesc, bidirectional }) => {
-          const isActive = sortBy === key;
-          const label = isActive && bidirectional && sortDir === 'desc' ? labelDesc : labelAsc;
-          return (
-            <button
-              key={key}
-              onClick={() => handleSortClick(key, bidirectional)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                isActive
-                  ? 'bg-brand text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })}
+    <div className="panel flex items-stretch mb-3 overflow-hidden">
+      <div role="group" aria-label="Sort by" className="flex flex-1 min-w-0 divide-x divide-slate-200">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            aria-pressed={sortBy === tab.key}
+            onClick={() => onSortChange(tab.key)}
+            className="flex-1 min-w-0 px-2 sm:px-4 py-2.5 text-left border-b-[3px] border-b-transparent hover:bg-slate-50 aria-pressed:border-b-brand aria-pressed:bg-brand-50"
+          >
+            <span className="block text-sm font-semibold text-slate-900 truncate">{tab.label}</span>
+            <span className="block text-[13px] text-slate-600 tabular-nums truncate">{tab.hint}</span>
+          </button>
+        ))}
       </div>
-
-      {/* View mode toggle */}
-      <div className="ml-auto flex items-center gap-1.5">
-        <span className="text-slate-400 text-xs">View:</span>
-        <button
-          onClick={() => onViewModeChange('tiles')}
-          aria-label="Tile view"
-          className={`p-1.5 rounded-lg transition-all ${
-            viewMode === 'tiles' ? 'bg-brand text-white' : 'text-slate-400 hover:text-brand hover:bg-brand-50'
-          }`}
+      <div className="hidden sm:flex items-center gap-2 px-3 border-l border-slate-200">
+        <select
+          aria-label="More sort options"
+          value={inMenu ? sortBy : ''}
+          onChange={(e) => onSortChange(e.target.value as SortKey)}
+          className="h-9 rounded-md bg-transparent px-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <rect x="1" y="1" width="6" height="6" rx="1" />
-            <rect x="9" y="1" width="6" height="6" rx="1" />
-            <rect x="1" y="9" width="6" height="6" rx="1" />
-            <rect x="9" y="9" width="6" height="6" rx="1" />
-          </svg>
-        </button>
-        <button
-          onClick={() => onViewModeChange('list')}
-          aria-label="List view"
-          className={`p-1.5 rounded-lg transition-all ${
-            viewMode === 'list' ? 'bg-brand text-white' : 'text-slate-400 hover:text-brand hover:bg-brand-50'
-          }`}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-            <rect x="1" y="2" width="14" height="2.5" rx="1" />
-            <rect x="1" y="6.75" width="14" height="2.5" rx="1" />
-            <rect x="1" y="11.5" width="14" height="2.5" rx="1" />
-          </svg>
-        </button>
+          <option value="" disabled>More sorts</option>
+          <option value="date">Soonest</option>
+          <option value="stops">Fewest stops</option>
+        </select>
+        {([['list', 'List view', List], ['tiles', 'Grid view', LayoutGrid]] as const).map(([mode, label, Icon]) => (
+          <button
+            key={mode}
+            type="button"
+            aria-label={label}
+            title={label}
+            aria-pressed={viewMode === mode}
+            onClick={() => onViewModeChange(mode)}
+            className="w-9 h-9 grid place-items-center rounded-md text-slate-500 hover:bg-slate-100 aria-pressed:text-brand aria-pressed:bg-brand-50"
+          >
+            <Icon className="w-[18px] h-[18px]" />
+          </button>
+        ))}
       </div>
     </div>
   );

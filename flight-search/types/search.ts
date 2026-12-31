@@ -2,6 +2,7 @@ export interface SearchParams {
   origin: string;
   originName?: string;
   destination: string;
+  destinationLabel?: string; // display text, e.g. "London (LHR)"
   flexibility: 'anytime' | 'spring' | 'summer' | 'fall' | 'winter' | 'custom';
   customDateStart?: string;
   customDateEnd?: string;
@@ -34,6 +35,9 @@ export interface SearchResult {
   layovers?: string[]; // IATA codes of intermediate airports, e.g. ["CDG", "AMS"]
   layoverDurations?: number[]; // connection time in minutes for each layover
   duration: string;
+  departureTime?: string; // "HH:MM", local to the departure airport
+  arrivalTime?: string; // "HH:MM", local to the arrival airport
+  arrivalDayOffset?: number; // days after departure
   departureHour?: number;
   arrivalHour?: number;
   returnDepartureHour?: number;

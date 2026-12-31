@@ -7,6 +7,7 @@ export interface TrendingFlight {
   city: string;
   country: string;
   destination: string;
+  destinationCode?: string; // airport the fare is for
   price: number;
   photo: string;
   tag?: string;
@@ -92,6 +93,7 @@ export async function GET(request: NextRequest) {
         city: dest.city,
         country: dest.country,
         destination: dest.city,
+        destinationCode: dest.iata,
         price: best.price,
         photo: dest.photo,
         tag: dest.tag,
