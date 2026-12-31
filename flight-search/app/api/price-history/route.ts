@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { blockInProduction } from '@/lib/dev-only';
 import { getCachedPriceHistory } from '@/lib/supabase/price-cache';
 import { getPriceHistory } from '@/lib/serpapi/price-history';
 import {
@@ -8,6 +9,10 @@ import {
 } from '@/lib/supabase/price-cache';
 
 export async function GET(request: NextRequest) {
+  // No page uses this yet, and each uncached call spends a paid search.
+  const blocked = blockInProduction();
+  if (blocked) return blocked;
+
   const origin = request.nextUrl.searchParams.get('origin');
   const destination = request.nextUrl.searchParams.get('destination');
 
