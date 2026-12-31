@@ -65,9 +65,9 @@ export function TrendingDestinations({ onSelect, origin, originName }: Props) {
   useEffect(() => {
     if (!playing || !listRef.current) return;
     let timer: ReturnType<typeof setInterval> | undefined;
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver((entries) => {
       clearInterval(timer);
-      if (entry.isIntersecting) timer = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, SLIDE_MS);
+      if (entries.at(-1)?.isIntersecting) timer = setInterval(() => { if (!document.hidden) setTick((t) => t + 1); }, SLIDE_MS);
     });
     observer.observe(listRef.current);
     return () => { observer.disconnect(); clearInterval(timer); };

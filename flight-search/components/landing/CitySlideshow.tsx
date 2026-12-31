@@ -1,12 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { cityPhotos, photoUrl, pickSlides } from '@/lib/city-photos';
-
-// A photo can fail before React is listening. Asking for it again repeats the error event.
-function retryIfBroken(img: HTMLImageElement | null) {
-  if (img?.complete && !img.naturalWidth) img.src = img.getAttribute('src')!;
-}
 
 interface Props {
   city: string;
@@ -21,13 +16,22 @@ export function CitySlideshow({ city, tick, playing }: Props) {
   const [failed, setFailed] = useState<string[]>([]);
   const { load, shown } = pickSlides(cityPhotos(city), { step: tick - startTick, playing, loaded, failed });
 
+  // The server sends the first photos, so they can load or fail before React is listening.
+  // Count one that has loaded, and ask again for one that failed to repeat its error event.
+  const catchUp = useCallback((img: HTMLImageElement | null) => {
+    if (!img?.complete) return;
+    if (img.naturalWidth) setLoaded((ids) => [...ids, img.dataset.photo!]);
+    else img.src = img.getAttribute('src')!;
+  }, []);
+
   return (
     <span className="relative block aspect-[3/2] rounded-xl overflow-hidden bg-slate-200">
       {load.map((photo) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           key={photo.id}
-          ref={retryIfBroken}
+          ref={catchUp}
+          data-photo={photo.id}
           src={photoUrl(photo.id, 800)}
           srcSet={`${photoUrl(photo.id, 400)} 400w, ${photoUrl(photo.id, 800)} 800w`}
           sizes="(min-width: 1200px) 370px, (min-width: 1024px) 33vw, 50vw"

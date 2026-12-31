@@ -73,13 +73,14 @@ export function photoUrl(id: string, width: number): string {
 
 /**
  * Which photos to load and which to show after `step` changes. Photos load one step ahead,
- * a photo that failed is skipped, and one that is still loading is not shown until it is ready.
+ * a photo that failed is skipped, and until one has loaded the photo before it stays up.
  */
 export function pickSlides(
   photos: CityPhoto[],
   { step, playing, loaded, failed }: { step: number; playing: boolean; loaded: string[]; failed: string[] }
 ): { load: CityPhoto[]; shown?: CityPhoto } {
-  const load = photos.filter((p) => !failed.includes(p.id)).slice(0, step + (playing ? 2 : 1));
-  const ready = load.filter((p, i) => i === 0 || loaded.includes(p.id));
-  return { load, shown: ready[step % ready.length] };
+  const usable = photos.filter((p) => !failed.includes(p.id));
+  const load = usable.slice(0, step + (playing ? 2 : 1));
+  const upToNow = usable.slice(0, (step % usable.length) + 1);
+  return { load, shown: upToNow.findLast((p) => loaded.includes(p.id)) ?? usable[0] };
 }

@@ -29,6 +29,12 @@ describe('city photos', () => {
 
   it('does not show a photo that is still loading', () => {
     expect(at(1, { loaded: [a.id] }).shown).toBe(a);
+    expect(at(2, { loaded: [a.id, b.id] }).shown).toBe(b);
+    expect(at(2, { loaded: [a.id, c.id] }).shown).toBe(c);
+  });
+
+  it('keeps the same photo up when paused', () => {
+    for (const step of [0, 1, 2, 3, 4]) expect(at(step, { playing: false }).shown).toBe(at(step).shown);
   });
 
   it('shows nothing when a city has no photos or all of them failed', () => {
