@@ -85,7 +85,7 @@ describe('fares kept for the route pages', () => {
     const saveRouteFares = vi.fn();
     vi.doMock('@/lib/supabase/route-fares', () => ({ saveRouteFares }));
     const seenAt = '2026-12-31 12:00:00 UTC';
-    const { calls, orchestrateSearch } = await setup({ body: { ...flight, search_metadata: { created_at: seenAt } } });
+    const { calls, orchestrateSearch } = await setup({ body: { ...flight, other_flights: [{ ...flight.best_flights[0], price: 370, flights: [flight.best_flights[0].flights[0], flight.best_flights[0].flights[0]] }], search_metadata: { created_at: seenAt } } });
     const params = { ...anytime, destination: 'LHR', tripDays: 10 };
     await orchestrateSearch({ ...params, cabinClass: 'business' });
     await orchestrateSearch({ ...params, tripType: 'oneway' });
@@ -93,7 +93,7 @@ describe('fares kept for the route pages', () => {
     calls.length = 0;
     await orchestrateSearch(params);
     expect(calls).toHaveLength(18);
-    expect(saveRouteFares).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ price: 400, seenAt })]), 10);
+    expect(saveRouteFares).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ price: 370, stops: 1, seenAt })]), 10);
     vi.doUnmock('@/lib/supabase/route-fares');
   });
 });

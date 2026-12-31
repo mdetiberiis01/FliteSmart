@@ -67,9 +67,9 @@ describe('saving fares', () => {
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service');
   });
 
-  it('keeps the time the price was really seen', async () => {
+  it('keeps the cheapest fare for the dates, and the time it was really seen', async () => {
     const { saveRouteFares } = await import('@/lib/supabase/route-fares');
-    await saveRouteFares([found, found], 7);
+    await saveRouteFares([{ ...found, price: 450 }, found, { ...found, price: 420 }], 7);
     expect(upsert.mock.calls[0][0]).toEqual([expect.objectContaining({ price: 400, observed_at: '2026-12-31T09:15:00.000Z' })]);
   });
 

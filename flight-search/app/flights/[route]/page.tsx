@@ -12,12 +12,10 @@ import { cheapest, cheapestByMonth, MIN_FARES_TO_INDEX } from '@/lib/routes/summ
 import { formatPrice } from '@/lib/utils/format-price';
 import { SITE_URL } from '@/lib/site';
 
-// Each page is built on its first visit from saved fares, then rebuilt at most once an hour.
+// Built on request, so a visitor after a quiet spell never gets an old copy with departed trips.
+// The saved fares are reloaded hourly.
 // Nothing here may call a flight provider: crawlers visit these pages, and searches cost money.
-export const revalidate = 3600;
-export function generateStaticParams() {
-  return [];
-}
+export const dynamic = 'force-dynamic';
 
 interface Props {
   params: Promise<{ route: string }>;

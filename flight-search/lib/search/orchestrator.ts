@@ -21,7 +21,7 @@ import { getFlightOffers } from '../amadeus/flight-offers';
 import { AmadeusFlightOffer } from '@/types/amadeus';
 import { searchFlightsAviasales, searchFlightsAviasalesRealtime } from '../aviasales/flight-search';
 import { savePriceSnapshots, updatePriceSummary } from '../supabase/price-cache';
-import { saveRouteFares } from '../supabase/route-fares';
+import { FoundFare, saveRouteFares } from '../supabase/route-fares';
 import { dealRating } from '../utils/deal-rating';
 
 const MOCK_FLAG = path.join(process.cwd(), '.mock-mode');
@@ -425,7 +425,7 @@ async function searchFlightsWithFallback(
 function buildResult(
   origin: string,
   destCode: string,
-  flight: { price: number; airline: string; airlineCode: string; stops: number; layovers?: string[]; layoverDurations?: number[]; duration: string; departureDate: string; departureHour?: number; arrivalHour?: number; returnDepartureHour?: number; returnArrivalHour?: number; returnDate?: string; bookingUrl?: string; bookingToken?: string; seenAt?: string },
+  flight: { price: number; airline: string; airlineCode: string; stops: number; layovers?: string[]; layoverDurations?: number[]; duration: string; departureDate: string; departureHour?: number; arrivalHour?: number; returnDepartureHour?: number; returnArrivalHour?: number; returnDate?: string; bookingUrl?: string; bookingToken?: string },
   pricePoints: PricePoint[],
   dataSource: string = 'serpapi'
 ): SearchResult {
@@ -456,7 +456,6 @@ function buildResult(
     duration: flight.duration,
     bookingUrl: flight.bookingUrl,
     bookingToken: flight.bookingToken,
-    seenAt: flight.seenAt,
     historicalLow,
     avg12m,
     dealRating: rating,
@@ -497,6 +496,8 @@ export async function orchestrateSearch(
 
   const isMultiDest = !!resolveRegionAirports(destination) || destinationCodes.length > 1;
   const allResults: SearchResult[] = [];
+  // Every fare, because the best result is not always the cheapest: it counts a stop as $60.
+  const foundFares: FoundFare[] = [];
 
   // Single-dest: weekly scan, thinned to MAX_DATES_SINGLE for long windows. Results show one
   // card per month, so every month in the window still gets at least one date.
@@ -529,6 +530,7 @@ export async function orchestrateSearch(
               .then(({ flights, pricePoints, dataSource }) => {
                 const best = flights[0];
                 if (!best) return;
+                if (dataSource === 'serpapi') foundFares.push(...flights.map((f) => ({ ...f, origin, destination: destCode })));
                 const result = buildResult(origin, destCode, best, pricePoints, dataSource);
                 allResults.push(result);
                 onBatch?.([result]);
@@ -553,6 +555,7 @@ export async function orchestrateSearch(
           .then(({ flights, pricePoints, dataSource }) => {
             const best = flights[0];
             if (!best) return;
+            if (dataSource === 'serpapi') foundFares.push(...flights.map((f) => ({ ...f, origin, destination: destCode })));
             const result = buildResult(origin, destCode, best, pricePoints, dataSource);
             allResults.push(result);
             onBatch?.([result]);
@@ -564,7 +567,7 @@ export async function orchestrateSearch(
 
   // Public route pages show these fares, so that they never need a search of their own.
   if (!isOneWay && cabinClass === 'economy') {
-    await saveRouteFares(allResults.filter((r) => r.dataSource === 'serpapi'), tripDays);
+    await saveRouteFares(foundFares, tripDays);
   }
 
   const merged = mergeAndDeduplicateResults(allResults);

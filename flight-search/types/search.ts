@@ -44,7 +44,6 @@ export interface SearchResult {
   returnArrivalHour?: number;
   bookingUrl?: string;
   bookingToken?: string;
-  seenAt?: string;
   historicalLow: number | null;
   avg12m: number | null;
   dealRating: 'great' | 'good' | 'fair' | 'above-average' | 'unknown';

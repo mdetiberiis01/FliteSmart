@@ -22,7 +22,7 @@ function isConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-/** True until migration 0002_route_fares.sql has been run. The pages then behave as if empty. */
+/** True until migration 0003_route_fares.sql has been run. The pages then behave as if empty. */
 function isMissingTable(error: { code?: string }): boolean {
   return error.code === 'PGRST205' || error.code === '42P01';
 }
@@ -32,14 +32,22 @@ function daysBetween(start: string, end: string): number {
 }
 
 /**
+ * A cached copy is only reused within the clock hour it was loaded in. Next.js serves an
+ * expired copy once before refreshing it, which on a quiet page could be weeks old.
+ */
+function currentHour(): number {
+  return Math.floor(Date.now() / 3_600_000);
+}
+
+/**
  * Saves fares that a search has already paid for. Makes no provider calls and never throws.
- * Callers pass only round-trip economy fares from Google Flights, so that every price on a
+ * When several share the same dates, the cheapest is kept. Callers pass only round-trip economy fares from Google Flights, so that every price on a
  * route page means the same thing.
  */
 export async function saveRouteFares(fares: FoundFare[], tripDays: number): Promise<void> {
   if (!isConfigured()) return;
 
-  const rows = new Map<string, Record<string, unknown>>();
+  const rows = new Map<string, { price: number } & Record<string, unknown>>();
   for (const fare of fares) {
     const seen = Date.parse(fare.seenAt ?? '');
     if (Number.isNaN(seen) || !fare.airline || !(fare.price > 0)) continue;
@@ -48,6 +56,8 @@ export async function saveRouteFares(fares: FoundFare[], tripDays: number): Prom
     if (!routeForAirports(fare.origin, fare.destination)) continue;
     // Postgres rejects a batch that contains the same key twice.
     const key = [fare.origin, fare.destination, fare.departureDate, fare.returnDate].join();
+    const kept = rows.get(key);
+    if (kept && kept.price <= fare.price) continue;
     rows.set(key, {
       origin: fare.origin,
       destination: fare.destination,
@@ -71,19 +81,18 @@ export async function saveRouteFares(fares: FoundFare[], tripDays: number): Prom
   }
 }
 
-/** Current saved fares for one city route, cheapest first. Shared within a single page render. */
-export const getRouteFares = cache(async (route: CityRoute): Promise<RouteFare[]> => {
+const loadRouteFares = unstable_cache(async (from: string[], to: string[], _hour: number): Promise<RouteFare[]> => {
   if (!isConfigured()) return [];
   const { data, error } = await getSupabaseAdmin()
     .from('current_route_fares')
     .select('*')
-    .in('origin', route.from.airports)
-    .in('destination', route.to.airports)
+    .in('origin', from)
+    .in('destination', to)
     .order('price')
     .limit(PAGE_SIZE);
   if (error) {
     if (isMissingTable(error)) return [];
-    // Failing keeps the last good copy of the page, instead of replacing it with an empty one.
+    // An error tells search engines to come back later. An empty page would tell them to drop it.
     throw new Error(`Could not load route fares: ${error.message}`);
   }
   return data.map((row) => ({
@@ -96,10 +105,15 @@ export const getRouteFares = cache(async (route: CityRoute): Promise<RouteFare[]
     stops: row.stops,
     observedAt: row.observed_at,
   }));
-});
+}, ['route-fares'], { revalidate: 3600 });
+
+/** Current saved fares for one city route, cheapest first. Shared within a single page render. */
+export const getRouteFares = cache((route: CityRoute) =>
+  loadRouteFares(route.from.airports, route.to.airports, currentHour())
+);
 
 const loadPairSummaries = unstable_cache(
-  async (): Promise<AirportPairSummary[]> => {
+  async (_hour: number): Promise<AirportPairSummary[]> => {
     if (!isConfigured()) return [];
     const pairs: AirportPairSummary[] = [];
     for (let from = 0; ; from += PAGE_SIZE) {
@@ -129,7 +143,7 @@ const loadPairSummaries = unstable_cache(
   { revalidate: 3600 }
 );
 
-/** Every city route with enough current fares to list. Reloaded at most once an hour. */
+/** Every city route with enough current fares to list. Reloaded every hour. */
 export async function getCityRoutes() {
-  return summarizeCityRoutes(await loadPairSummaries());
+  return summarizeCityRoutes(await loadPairSummaries(currentHour()));
 }

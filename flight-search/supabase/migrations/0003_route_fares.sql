@@ -12,6 +12,21 @@ CREATE TABLE IF NOT EXISTS route_fares (
   PRIMARY KEY (origin, destination, departure_date, return_date)
 );
 
+-- Searches can reuse a reply for hours, so an older sighting must never replace a newer one.
+CREATE OR REPLACE FUNCTION keep_newest_route_fare() RETURNS TRIGGER
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF NEW.observed_at < OLD.observed_at THEN
+    RETURN NULL; -- skip this update
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER route_fares_keep_newest
+  BEFORE UPDATE ON route_fares
+  FOR EACH ROW EXECUTE FUNCTION keep_newest_route_fare();
+
 -- Only the site's server (service role) reads or writes this table.
 ALTER TABLE route_fares ENABLE ROW LEVEL SECURITY;
 
