@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { getUser } from '@/lib/supabase/auth';
+import { getAccessToken, getUser } from '@/lib/supabase/auth';
 import { getUserAlerts, UserAlert } from '@/lib/supabase/user-alerts';
 import { OriginInput } from '@/components/search/OriginInput';
 import { DestinationInput } from '@/components/search/DestinationInput';
@@ -62,9 +62,12 @@ export default function EditAlertPage() {
     setErrorMsg('');
 
     try {
+      const token = await getAccessToken();
+      if (!token) { router.push('/login'); return; }
+
       const res = await fetch('/api/alerts', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           id,
           origin,

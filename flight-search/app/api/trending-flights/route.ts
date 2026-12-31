@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { searchFlights } from '@/lib/serpapi/flight-search';
 import { isMockMode } from '@/lib/search/orchestrator';
+import { TRENDING_REUSE_SECONDS } from '@/lib/search/search-budget';
 
 export interface TrendingFlight {
   city: string;
@@ -27,12 +28,10 @@ const POPULAR_DESTINATIONS = [
   { iata: 'SYD', city: 'Sydney',       country: 'Australia',    photo: 'https://images.unsplash.com/photo-1506973035872-a4ec16b8e8d9?w=600&q=80' },
 ];
 
-// Varied week offsets per destination so each card searches a different window,
-// surfacing genuinely different cheap dates rather than all using the same flight day.
-const DEST_WEEK_OFFSETS: Record<string, number[]> = {
-  NRT: [5, 9],   DPS: [6, 10],  CDG: [4, 8],   BCN: [4, 7],
-  LHR: [5, 8],   DXB: [6, 11],  ICN: [5, 10],  SIN: [7, 11],
-  HKT: [6, 9],   SYD: [8, 12],
+// How many weeks out each destination is priced, varied so the cards show different dates.
+// One date each keeps a homepage visit from a new airport to 10 paid searches.
+const DEST_WEEKS_OUT: Record<string, number> = {
+  NRT: 5, DPS: 6, CDG: 4, BCN: 7, LHR: 8, DXB: 6, ICN: 10, SIN: 7, HKT: 9, SYD: 8,
 };
 
 function addDays(date: Date, days: number): string {
@@ -76,25 +75,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ destinations: hit.destinations });
   }
 
-  const now = new Date();
+  // Dates are counted from the start of a fixed 3-day block, not from today, so that
+  // the same lookups are reused for the whole block instead of being paid for daily.
+  const blockMs = TRENDING_REUSE_SECONDS * 1000;
+  const blockStart = new Date(Math.floor(Date.now() / blockMs) * blockMs);
 
-  // For each destination, search across 2 different date windows and take the cheapest.
-  // This surfaces genuinely different deals per destination rather than all using the same day.
   const settled = await Promise.allSettled(
     POPULAR_DESTINATIONS.map(async (dest) => {
-      const weekOffsets = DEST_WEEK_OFFSETS[dest.iata] ?? [5, 9];
-      const searches = await Promise.all(
-        weekOffsets.map(async (weeks) => {
-          const dep = addDays(now, weeks * 7);
-          const ret = addDays(new Date(dep), 7);
-          const { flights } = await searchFlights(origin, dest.iata, dep, ret, 'economy');
-          return flights[0] ?? null;
-        })
-      );
-      // Pick the cheapest result across the date windows
-      const best = searches
-        .filter((f): f is NonNullable<typeof f> => f !== null && f.price > 0)
-        .sort((a, b) => a.price - b.price)[0];
+      const dep = addDays(blockStart, (DEST_WEEKS_OUT[dest.iata] ?? 6) * 7);
+      const ret = addDays(new Date(dep), 7);
+      const { flights } = await searchFlights(origin, dest.iata, dep, ret, 'economy', TRENDING_REUSE_SECONDS);
+      const best = flights.filter((f) => f.price > 0).sort((a, b) => a.price - b.price)[0];
 
       if (!best) return null;
       return {

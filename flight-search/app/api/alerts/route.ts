@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { saveAlert } from '@/lib/supabase/alerts';
 import { updateAlert } from '@/lib/supabase/user-alerts';
+import { getRequestUser } from '@/lib/supabase/request-auth';
 
 export async function POST(req: NextRequest) {
   try {
@@ -46,6 +47,11 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const auth = await getRequestUser(req);
+    if (!auth) {
+      return NextResponse.json({ error: 'Please sign in to edit this alert' }, { status: 401 });
+    }
+
     const { id, origin, originName, destination, maxPrice, flexibility, customDateStart, customDateEnd, tripDays } = await req.json();
 
     if (!id || !origin || !destination || !maxPrice) {
@@ -60,7 +66,10 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'maxPrice must be a positive number' }, { status: 400 });
     }
 
-    await updateAlert(id, { origin, origin_name: originName, destination, max_price: price, flexibility, custom_date_start: customDateStart, custom_date_end: customDateEnd, trip_days: tripDays });
+    const updated = await updateAlert(auth.client, auth.user.id, id, { origin, origin_name: originName, destination, max_price: price, flexibility, custom_date_start: customDateStart, custom_date_end: customDateEnd, trip_days: tripDays });
+    if (!updated) {
+      return NextResponse.json({ error: 'Alert not found' }, { status: 404 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {

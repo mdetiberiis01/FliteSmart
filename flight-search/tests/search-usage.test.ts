@@ -1,0 +1,79 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Reply = { status?: number; body: unknown };
+const flight = {
+  best_flights: [{ price: 400, total_duration: 480, flights: [{ airline: 'Test Air', flight_number: 'TA 1', departure_airport: { time: '2027-03-02 09:00' }, arrival_airport: { time: '2027-03-02 17:00' } }] }],
+};
+
+/** Counts SerpApi lookups; every other provider is left unconfigured. */
+async function setup(reply: Reply = { body: flight }) {
+  const calls: { url: URL; init?: { next?: { revalidate?: number } } }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (url.host !== 'serpapi.com') throw new Error('unexpected request to ' + url.host);
+    calls.push({ url, init: init as never });
+    return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
+  }));
+  const { orchestrateSearch } = await import('@/lib/search/orchestrator');
+  return { calls, orchestrateSearch };
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers({ now: new Date('2026-12-31T12:00:00Z'), toFake: ['Date'] });
+  for (const key of ['TEQUILA_API_KEY', 'AMADEUS_CLIENT_ID', 'AMADEUS_CLIENT_SECRET', 'AVIASALES_TOKEN']) vi.stubEnv(key, '');
+  vi.stubEnv('SERPAPI_KEY', 'test-key');
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.doMock('@/lib/supabase/price-cache', () => ({ savePriceSnapshots: vi.fn(), updatePriceSummary: vi.fn() }));
+});
+afterEach(() => vi.useRealTimers());
+
+const anytime = { origin: 'JFK', flexibility: 'anytime' as const };
+
+describe('paid lookups per search', () => {
+  it('uses at most 18 for one destination, and still covers all 12 months', async () => {
+    const { calls, orchestrateSearch } = await setup();
+    await orchestrateSearch({ ...anytime, destination: 'LHR' });
+    expect(calls).toHaveLength(18);
+    expect(new Set(calls.map((c) => c.url.searchParams.get('outbound_date')!.slice(0, 7))).size).toBe(12);
+  });
+
+  it('uses at most 36 for anywhere', async () => {
+    const { calls, orchestrateSearch } = await setup();
+    await orchestrateSearch({ ...anytime, destination: 'anywhere' });
+    expect(calls).toHaveLength(36);
+  });
+
+  it('uses 3 for a daily alert check, and different dates the next day', async () => {
+    const { calls, orchestrateSearch } = await setup();
+    const params = { ...anytime, destination: 'LHR' };
+    await orchestrateSearch(params, undefined, undefined, { alertDay: 0 });
+    expect(calls).toHaveLength(3);
+    await orchestrateSearch(params, undefined, undefined, { alertDay: 1 });
+    expect(new Set(calls.map((c) => c.url.searchParams.get('outbound_date'))).size).toBe(6);
+  });
+
+  it('asks for successful responses to be reused', async () => {
+    const { calls, orchestrateSearch } = await setup();
+    await orchestrateSearch({ ...anytime, destination: 'LHR' });
+    expect(calls.every((c) => c.init?.next?.revalidate === 12 * 60 * 60)).toBe(true);
+  });
+});
+
+describe('retries', () => {
+  it('tries one nearby date when there are no flights', async () => {
+    const { calls } = await setup({ body: { error: "Google Flights hasn't returned any results." } });
+    const { searchFlights } = await import('@/lib/serpapi/flight-search');
+    await searchFlights('JFK', 'LHR', '2027-03-02');
+    expect(calls.map((c) => c.url.searchParams.get('outbound_date'))).toEqual(['2027-03-02', '2027-03-04']);
+  });
+
+  it('does not retry a failed request', async () => {
+    const { calls } = await setup({ status: 429, body: { error: 'out of searches' } });
+    const { searchFlights } = await import('@/lib/serpapi/flight-search');
+    await searchFlights('JFK', 'LHR', '2027-03-02');
+    expect(calls).toHaveLength(1);
+  });
+});

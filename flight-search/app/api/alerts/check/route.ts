@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getActiveAlerts, markAlerted } from '@/lib/supabase/alerts';
 import { orchestrateSearch } from '@/lib/search/orchestrator';
+import { dayNumber } from '@/lib/search/search-budget';
+import type { SearchParams } from '@/types/search';
 import { sendPriceAlertEmail, sendDealAlertEmail } from '@/lib/resend/send-alert-email';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -11,7 +13,8 @@ function shouldAlert(lastAlertedAt: string | null | undefined): boolean {
 }
 
 function isAuthorized(req: NextRequest): boolean {
-  if (!process.env.CRON_SECRET) return true;
+  // Each run spends paid searches and sends email, so a deployed build must have a secret.
+  if (!process.env.CRON_SECRET) return process.env.NODE_ENV !== 'production';
   const bearer = req.headers.get('authorization');
   const legacy = req.headers.get('x-cron-secret');
   return bearer === `Bearer ${process.env.CRON_SECRET}` || legacy === process.env.CRON_SECRET;
@@ -20,6 +23,7 @@ function isAuthorized(req: NextRequest): boolean {
 async function runChecks() {
   const alerts = await getActiveAlerts();
   const results: { id: string; status: string }[] = [];
+  const today = dayNumber();
 
   for (const alert of alerts) {
     if (!shouldAlert(alert.last_alerted_at)) {
@@ -31,8 +35,11 @@ async function runChecks() {
       const searchResults = await orchestrateSearch({
         origin: alert.origin,
         destination: alert.destination,
-        flexibility: 'anytime',
-      });
+        flexibility: (alert.flexibility as SearchParams['flexibility']) ?? 'anytime',
+        customDateStart: alert.custom_date_start ?? undefined,
+        customDateEnd: alert.custom_date_end ?? undefined,
+        tripDays: alert.trip_days ?? undefined,
+      }, undefined, undefined, { alertDay: today });
 
       if (searchResults.length === 0) {
         results.push({ id: alert.id!, status: 'no results' });

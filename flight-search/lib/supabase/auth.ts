@@ -45,6 +45,11 @@ export async function getUser() {
   return data.user;
 }
 
+export async function getAccessToken(): Promise<string | null> {
+  const { data } = await getSupabase().auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 export async function updateName(fullName: string) {
   const supabase = getSupabase();
   const { error } = await supabase.auth.updateUser({ data: { full_name: fullName } });
