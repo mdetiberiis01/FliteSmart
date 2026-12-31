@@ -6,11 +6,12 @@ import { useRouter } from 'next/navigation';
 import { Bookmark, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AccountShell } from '@/components/account/AccountShell';
-import { AirlineLogo } from '@/components/results/AirlineLogo';
+import { FlightLegs } from '@/components/results/FlightLegs';
 import { useSavedFlights } from '@/hooks/useSavedFlights';
-import { alertHref, bookingHref, hasDeparted, priceCheckHref } from '@/lib/saved-flights/links';
-import { SavedFlightsUnavailableError, type SavedFlight } from '@/lib/supabase/saved-flights';
-import { formatDuration, formatPrice } from '@/lib/utils/format-price';
+import { getBookingLink } from '@/lib/booking/booking-link';
+import { alertHref, hasDeparted, priceCheckHref } from '@/lib/saved-flights/links';
+import { SavedFlightsUnavailableError, toSearchResult, type SavedFlight } from '@/lib/supabase/saved-flights';
+import { formatPrice } from '@/lib/utils/format-price';
 
 type SortKey = 'saved' | 'price' | 'departure';
 
@@ -124,7 +125,7 @@ export default function SavedPage() {
             aria-label="Sort saved flights"
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-2 focus:outline-brand"
+            className="choice"
           >
             {Object.entries(SORTS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
           </select>
@@ -136,63 +137,52 @@ export default function SavedPage() {
   );
 }
 
-function formatDate(date: string): string {
-  return new Date(date + 'T00:00:00').toLocaleDateString('en-US', {
-    weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
-  });
-}
-
-function formatHour(hour: number): string {
-  return `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
-}
-
 function SavedCard({ flight, onRemove, departed = false }: {
   flight: SavedFlight;
   onRemove: (flight: SavedFlight) => void;
   departed?: boolean;
 }) {
-  const { details } = flight;
-  const place = details.destinationCity || flight.destination;
+  const result = toSearchResult(flight);
+  const link = getBookingLink(result, flight.cabin_class, flight.travelers);
+  const place = result.destinationCity || flight.destination;
   const checkHref = departed ? null : priceCheckHref(flight);
   const setAlertHref = departed ? null : alertHref(flight);
-  const facts = [
-    details.stops === 0 ? 'Nonstop' : `${details.stops} stop${details.stops > 1 ? 's' : ''}`,
-    formatDuration(details.duration),
+  const details = [
     CABINS[flight.cabin_class] ?? flight.cabin_class,
-    flight.travelers > 1 ? `${flight.travelers} travelers` : null,
-  ].filter(Boolean).join(' · ');
-  const times = details.departureHour != null && details.arrivalHour != null
-    ? `, about ${formatHour(details.departureHour)} to ${formatHour(details.arrivalHour)}`
-    : '';
+    flight.travelers === 1 ? '1 traveler' : `${flight.travelers} travelers`,
+    flight.return_date ? 'round trip' : 'one way',
+  ].join(' · ');
 
   return (
-    <li className="panel p-4 sm:p-5">
-      <div className="flex items-start gap-3 sm:gap-4">
-        <AirlineLogo code={details.airlineCode} size={40} />
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-slate-900">
-            {place} <span className="font-normal text-slate-600">{flight.origin} to {flight.destination}</span>
+    <li className="panel">
+      <div className="flex flex-col sm:flex-row">
+        <div className="min-w-0 flex-1 p-4 sm:p-5">
+          <h3 className="mb-3 text-[15px] text-slate-600">
+            <span className="font-semibold text-slate-900">{place}</span>
+            {result.destinationCountry && `, ${result.destinationCountry}`}
           </h3>
-          <p className="mt-1 text-sm text-slate-700">Departs {formatDate(flight.departure_date)}{times}</p>
-          <p className="text-sm text-slate-700">
-            {flight.return_date ? `Returns ${formatDate(flight.return_date)}` : 'One way'}
-          </p>
-          <p className="mt-1 text-sm text-slate-600">{[details.airline, facts].filter(Boolean).join(' · ')}</p>
+          <FlightLegs result={result} oneWay={!flight.return_date} />
         </div>
-        <div className="shrink-0 text-right">
-          <p className={`text-xl font-bold tabular-nums ${departed ? 'text-slate-500' : 'text-slate-900'}`}>
-            {formatPrice(flight.price, details.currency)}
+        <div className="border-t border-slate-200 p-4 sm:w-48 sm:border-l sm:border-t-0 sm:p-5">
+          <p className={`text-2xl font-bold leading-8 tabular-nums ${departed ? 'text-slate-500' : 'text-slate-900'}`}>
+            {formatPrice(flight.price, result.currency)}
           </p>
-          <p className="text-xs text-slate-600">per person</p>
-          <p className="text-xs text-slate-600">
-            saved {new Date(flight.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          <p className="text-[13px] leading-5 text-slate-600">
+            per person, saved {new Date(flight.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
           </p>
+          <p className="mt-2 text-[13px] leading-5 text-slate-600">{details}</p>
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-4 py-3 sm:px-5">
         {!departed && (
-          <a href={bookingHref(flight)} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-            View on Google Flights
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`View flight to ${place} on ${link.siteName}`}
+            className="btn btn-primary btn-sm"
+          >
+            View on {link.siteName}
           </a>
         )}
         {checkHref && <Link href={checkHref} className="btn btn-secondary btn-sm">Check price now</Link>}
@@ -202,7 +192,7 @@ function SavedCard({ flight, onRemove, departed = false }: {
           onClick={() => onRemove(flight)}
           aria-label={`Remove flight to ${place}`}
           title="Remove"
-          className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-600"
+          className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-red-700"
         >
           <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
         </button>

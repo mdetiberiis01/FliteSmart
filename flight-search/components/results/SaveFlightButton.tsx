@@ -22,10 +22,7 @@ export function SaveFlightButton({ result, ...options }: Props) {
   const saved = flights.some((f) => f.flight_key === flight.flight_key);
   const place = result.destinationCity || result.destination;
 
-  async function handleClick(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation(); // the card around this button opens the booking page
-
+  async function handleClick() {
     if (!signedIn) {
       savePending(flight);
       toast('Sign in to save this flight', {
@@ -53,13 +50,12 @@ export function SaveFlightButton({ result, ...options }: Props) {
     <button
       type="button"
       onClick={handleClick}
-      onKeyDown={(e) => e.stopPropagation()}
       disabled={authLoading || status === 'loading'}
       aria-pressed={saved}
       aria-label={saved ? `Remove flight to ${place} from saved flights` : `Save flight to ${place}`}
       title={saved ? 'Saved' : 'Save'}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand ${
-        saved ? 'text-brand' : 'text-slate-500 hover:text-slate-900'
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-slate-100 ${
+        saved ? 'text-brand' : 'text-slate-600 hover:text-slate-900'
       }`}
     >
       <Bookmark className="h-5 w-5" strokeWidth={1.75} fill={saved ? 'currentColor' : 'none'} />

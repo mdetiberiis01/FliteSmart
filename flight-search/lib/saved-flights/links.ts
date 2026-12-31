@@ -25,6 +25,7 @@ export function priceCheckHref(flight: SavedFlight, now = new Date()): string | 
   return '/results?' + new URLSearchParams({
     origin: flight.origin,
     destination: flight.destination,
+    destinationLabel: flight.details.destinationCity || flight.destination,
     flexibility: 'custom',
     customDateStart: flight.departure_date,
     customDateEnd: flight.departure_date,
@@ -41,19 +42,11 @@ export function alertHref(flight: SavedFlight, now = new Date()): string | null 
   return '/account/add-alert?' + new URLSearchParams({
     origin: flight.origin,
     destination: flight.destination,
+    destinationLabel: flight.details.destinationCity || flight.destination,
     flexibility: 'custom',
     customDateStart: flight.departure_date,
     customDateEnd: flight.departure_date,
     tripDays: String(tripDays(flight)),
     maxPrice: String(Math.floor(flight.price)),
-  });
-}
-
-export function bookingHref(flight: SavedFlight): string {
-  const url = flight.details.bookingUrl;
-  if (url?.startsWith('https://www.google.com/')) return url;
-  const dates = flight.return_date ? `${flight.departure_date} through ${flight.return_date}` : `${flight.departure_date} one way`;
-  return 'https://www.google.com/travel/flights?' + new URLSearchParams({
-    q: `Flights from ${flight.origin} to ${flight.destination} on ${dates}`,
   });
 }

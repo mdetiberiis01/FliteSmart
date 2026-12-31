@@ -8,6 +8,7 @@ import { formatPrice } from '@/lib/utils/format-price';
 import { DealBadge } from './DealBadge';
 import { FlightLegs } from './FlightLegs';
 import { PriceHistory } from './PriceHistory';
+import { SaveFlightButton } from './SaveFlightButton';
 
 export interface FlightResultProps {
   result: SearchResult;
@@ -26,10 +27,13 @@ export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip
     <article className="panel hover:border-slate-400 transition-colors">
       <div className="flex flex-col sm:flex-row">
         <div className="flex-1 min-w-0 p-4 sm:p-5">
-          <h3 className="mb-3 text-[15px] text-slate-600">
-            <span className="font-semibold text-slate-900">{city}</span>
-            {result.destinationCountry && `, ${result.destinationCountry}`}
-          </h3>
+          <div className="mb-2 flex items-start justify-between gap-3">
+            <h3 className="pt-1.5 text-[15px] text-slate-600">
+              <span className="font-semibold text-slate-900">{city}</span>
+              {result.destinationCountry && `, ${result.destinationCountry}`}
+            </h3>
+            <SaveFlightButton result={result} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
+          </div>
           <FlightLegs result={result} oneWay={tripType === 'oneway'} />
           {result.priceHistory.length > 1 && (
             <button

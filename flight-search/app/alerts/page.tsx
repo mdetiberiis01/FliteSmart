@@ -142,7 +142,7 @@ export default function AlertsPage() {
               Price alerts
             </h1>
             <p className="text-[15px] text-slate-600">
-              Set your route and target price, and we’ll email you when a fare drops below it.
+              Set your route and target price, and we’ll email you when a fare drops below it. We’ll also tell you about fares 30% or more below average.
             </p>
           </div>
 

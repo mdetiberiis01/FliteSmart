@@ -23,7 +23,9 @@ function LoginForm() {
     setLoading(true);
     try {
       await signIn(email, password);
-      router.push('/account');
+      // Only paths on this site: "//host" and full URLs would send people elsewhere.
+      const next = searchParams.get('next') ?? '';
+      router.push(/^\/[a-z]/i.test(next) ? next : '/account');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid email or password');
       setLoading(false);

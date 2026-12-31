@@ -7,7 +7,8 @@ export type TripType = 'roundtrip' | 'oneway';
 export type SavedDetails = Pick<
   SearchResult,
   | 'destinationCity' | 'destinationCountry' | 'currency' | 'airline' | 'airlineCode' | 'stops'
-  | 'layovers' | 'duration' | 'departureHour' | 'arrivalHour' | 'bookingUrl'
+  | 'layovers' | 'layoverDurations' | 'duration' | 'departureTime' | 'arrivalTime' | 'arrivalDayOffset'
+  | 'departureHour' | 'arrivalHour' | 'bookingUrl'
 >;
 
 export interface NewSavedFlight {
@@ -57,11 +58,35 @@ export function toSavedFlight(result: SearchResult, options: SaveOptions = {}): 
       airlineCode: result.airlineCode,
       stops: result.stops,
       layovers: result.layovers,
+      layoverDurations: result.layoverDurations,
       duration: result.duration,
+      departureTime: result.departureTime,
+      arrivalTime: result.arrivalTime,
+      arrivalDayOffset: result.arrivalDayOffset,
       departureHour: result.departureHour,
       arrivalHour: result.arrivalHour,
       bookingUrl: result.bookingUrl,
     },
+  };
+}
+
+/** Rebuilds a search result, so saved flights use the same booking link and layout as results. */
+export function toSearchResult(flight: SavedFlight): SearchResult {
+  return {
+    ...flight.details,
+    id: flight.id,
+    origin: flight.origin,
+    destination: flight.destination,
+    destinationName: flight.details.destinationCity,
+    departureDate: flight.departure_date,
+    returnDate: flight.return_date ?? undefined,
+    price: flight.price,
+    historicalLow: null,
+    avg12m: null,
+    dealRating: 'unknown',
+    dealPercent: null,
+    priceHistory: [],
+    dataSource: 'saved',
   };
 }
 
