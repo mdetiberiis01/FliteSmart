@@ -39,6 +39,8 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 Booking links open Google Flights, which pays nothing, until these three settings are present. With all three, links open the same search on Aviasales through Travelpayouts and bookings earn commission.
 
+First add flitesmart.com as a project in Travelpayouts and check that the project is connected to the Aviasales program; join it if not. Without that, clicks still open Aviasales but none of them are paid, and the log says `trs is not subscribed for brand`.
+
 | Setting | Where to find it in Travelpayouts |
 | --- | --- |
 | `AVIASALES_TOKEN` | Profile, then API token |
