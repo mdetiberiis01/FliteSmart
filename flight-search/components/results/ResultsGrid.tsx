@@ -5,6 +5,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { formatDuration, formatPrice } from '@/lib/utils/format-price';
 import { SearchResult } from '@/types/search';
+import { hasBookingPartner } from '@/lib/booking/booking-link';
 import { FlightCard } from './FlightCard';
 import { FlightRow } from './FlightRow';
 import { SortFilterBar, SortKey, SortTab, ViewMode } from './SortFilterBar';
@@ -176,6 +177,7 @@ export function ResultsGrid({ results, isLoading, cabinClass = 'economy', travel
         )}
 
         <p className="mt-4 text-[13px] leading-5 text-slate-600">
+          {hasBookingPartner() && 'We may earn a commission when you book through a View deal link. It doesn’t change the order of results. '}
           Prices can change before you book. Deal ratings compare each fare with the lowest price we’ve seen on that route in the last 12 months.
         </p>
       </div>

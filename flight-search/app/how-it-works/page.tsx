@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
+import { hasBookingPartner } from '@/lib/booking/booking-link';
 
 const SECTIONS = [
   {
@@ -35,10 +36,15 @@ const SECTIONS = [
     title: 'Deal Ratings',
     desc: 'We compare each price to its 12-month low, then label it Great deal, Good deal, Fair price or Higher than usual. A fare that matches the lowest price of the year is marked 12-month low.',
   },
-  {
-    title: 'Book Direct on Google Flights',
-    desc: 'Every result links directly to Google Flights for that exact route and date, with no booking fees from us. You compare here and book there.',
-  },
+  hasBookingPartner()
+    ? {
+        title: 'Book on Another Site',
+        desc: 'Each result names the site it opens, usually Aviasales, with your route and dates filled in. Prices there can differ from ours. We may earn a commission if you book, and it never changes the order of your results.',
+      }
+    : {
+        title: 'Book Direct on Google Flights',
+        desc: 'Every result links directly to Google Flights for that exact route and date, with no booking fees from us. You compare here and book there.',
+      },
   {
     title: 'Price Alerts',
     desc: 'Set a target price for any route and we\'ll email you when fares drop below it, or when one is 30% or more below average. Each alert checks a few of your travel dates every day and works through all of them over about a week, so you don\'t have to check back manually.',

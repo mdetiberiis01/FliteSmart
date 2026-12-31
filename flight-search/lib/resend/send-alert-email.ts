@@ -3,6 +3,7 @@ import { pauseLinks } from '@/lib/alerts/pause-link';
 import type { AlertDecision } from '@/lib/alerts/rules';
 import type { PriceAlert } from '@/lib/supabase/alerts';
 import type { SearchResult } from '@/types/search';
+import { getBookingLink } from '../booking/booking-link';
 
 /** Names and links come from people and flight providers, so they must not be read as HTML. */
 function escapeHtml(value: string): string {
@@ -201,10 +202,11 @@ function buildAlertEmailHtml(
     destinationCity: escapeHtml(rawResult.destinationCity),
     destinationName: escapeHtml(rawResult.destinationName),
     destinationCountry: escapeHtml(rawResult.destinationCountry),
-    bookingUrl: rawResult.bookingUrl?.startsWith('https://') ? escapeHtml(rawResult.bookingUrl) : undefined,
   };
   const alertOriginName = escapeHtml(rawOriginName);
   const hasReturn = !!result.returnDate;
+  const booking = getBookingLink(rawResult, 'economy', 1, 'alert_email');
+  const bookingHref = escapeHtml(new URL(booking.url, APP_URL).toString());
 
   const year = new Date().getFullYear();
 
@@ -278,10 +280,13 @@ function buildAlertEmailHtml(
             </table>
 
             <!-- CTA -->
-            <a href="${result.bookingUrl || 'https://www.google.com/flights'}"
+            <a href="${bookingHref}"
                style="display:block;text-align:center;background:#0077b6;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 24px;border-radius:12px;margin-bottom:12px;">
-              Book on Google Flights →
+              View on ${booking.siteName} →
             </a>
+            ${booking.isPartner ? `<p style="margin:0 0 12px;text-align:center;font-size:12px;color:#64748b;">
+              We may earn a commission if you book through this link.
+            </p>` : ''}
             <a href="${APP_URL}/account/alerts"
                style="display:block;text-align:center;color:#94a3b8;text-decoration:none;font-size:12px;padding:4px;">
               Manage your alerts

@@ -39,7 +39,7 @@ export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtri
         <a
           href={link.url}
           target="_blank"
-          rel="noopener noreferrer"
+          rel={link.isPartner ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
           aria-label={`View deal to ${city} for ${formatPrice(price, result.currency)} on ${link.siteName}`}
           className="btn btn-primary w-full"
         >

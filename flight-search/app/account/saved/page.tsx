@@ -9,7 +9,7 @@ import { AccountShell } from '@/components/account/AccountShell';
 import { FlightLegs } from '@/components/results/FlightLegs';
 import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { useSavedFlights } from '@/hooks/useSavedFlights';
-import { getBookingLink } from '@/lib/booking/booking-link';
+import { getBookingLink, hasBookingPartner } from '@/lib/booking/booking-link';
 import { alertHref, hasDeparted, priceCheckHref } from '@/lib/saved-flights/links';
 import { SavedFlightsUnavailableError, toSearchResult, type SavedFlight } from '@/lib/supabase/saved-flights';
 import { formatPrice } from '@/lib/utils/format-price';
@@ -98,6 +98,7 @@ export default function SavedPage() {
           <section>
             <p className="mb-3 text-sm text-slate-600">
               Prices are from the day you saved each flight and may have changed.
+              {hasBookingPartner() && ' We may earn a commission when you book through a View on link.'}
             </p>
             <ul className="space-y-3">
               {upcoming.map((f) => <SavedCard key={f.flight_key} flight={f} onRemove={handleRemove} />)}
@@ -146,7 +147,7 @@ function SavedCard({ flight, onRemove, departed = false }: {
   const result = toSearchResult(flight);
   // Shows the return flight if it was known when saved. There is no token, so nothing is looked up.
   const returnState = useReturnLeg(result, flight.cabin_class);
-  const link = getBookingLink(result, flight.cabin_class, flight.travelers);
+  const link = getBookingLink(result, flight.cabin_class, flight.travelers, 'saved');
   const place = result.destinationCity || flight.destination;
   const checkHref = departed ? null : priceCheckHref(flight);
   const setAlertHref = departed ? null : alertHref(flight);
@@ -184,7 +185,7 @@ function SavedCard({ flight, onRemove, departed = false }: {
           <a
             href={link.url}
             target="_blank"
-            rel="noopener noreferrer"
+            rel={link.isPartner ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
             aria-label={`View flight to ${place} on ${link.siteName}`}
             className="btn btn-primary btn-sm"
           >
