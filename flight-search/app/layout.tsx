@@ -4,6 +4,7 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { Toaster } from 'sonner';
 import { UsageTracking } from '@/components/UsageTracking';
+import { SITE_URL } from '@/lib/site';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   title: 'FliteSmart — Find Flexible Flight Deals',
   description:
     'Search flights with flexible dates and see 12-month price history so you know when you\'re getting a real deal. No booking fees.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://flitesmart.com'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || SITE_URL),
   openGraph: {
     title: 'FliteSmart — Find Flexible Flight Deals',
     description: 'Flexible date search, real price history, and deal ratings. Compare prices from 750+ airlines with no booking fees.',
