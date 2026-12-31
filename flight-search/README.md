@@ -34,3 +34,17 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Booking links and commission
+
+Booking links open Google Flights, which pays nothing, until these three settings are present. With all three, links open the same search on Aviasales through Travelpayouts and bookings earn commission.
+
+| Setting | Where to find it in Travelpayouts |
+| --- | --- |
+| `AVIASALES_TOKEN` | Profile, then API token |
+| `TRAVELPAYOUTS_MARKER` | Your partner ID (a number) |
+| `TRAVELPAYOUTS_PROJECT_ID` | The ID shown beside the project in your project list |
+
+Pages read these at build time, so redeploy after changing them. To go back to Google Flights, remove any one of them and redeploy.
+
+`/api/book` turns each click into a tracked link. Travelpayouts reports show where the click came from as the SubID: `results`, `home` or `alert_email`. If a log line says `untracked`, the visitor reached Aviasales but the click earns nothing; the line before it gives the reason.
