@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { updatePassword } from '@/lib/supabase/auth';
 import { Nav } from '@/components/ui/Nav';
+import { Footer } from '@/components/ui/Footer';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -11,9 +12,6 @@ export default function ResetPasswordPage() {
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const inputClass =
-    'w-full bg-black/5 dark:bg-white/10 border border-black/20 dark:border-white/20 rounded-xl px-4 py-3 text-black dark:text-white placeholder-black/40 dark:placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-black/30 dark:focus:ring-white/40 focus:border-transparent transition';
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,44 +35,44 @@ export default function ResetPasswordPage() {
 
       <Nav />
 
-      <section className="bg-gradient-to-b from-sky-50 via-sky-50/40 to-white dark:from-slate-900 dark:via-slate-900/40 dark:to-[#0a0a0a] pt-16 pb-24 px-4 flex-1">
+      <section className="bg-slate-100 px-4 py-10 md:py-14 flex-1">
         <div className="max-w-md mx-auto">
-          <div className="text-center mb-10">
-            <h1 className="text-3xl font-bold text-black dark:text-white mb-2 tracking-tight">Set new password</h1>
-            <p className="text-black/50 dark:text-white/50 text-sm">Choose a new password for your account.</p>
+          <div className="mb-6">
+            <h1 className="text-2xl md:text-3xl font-bold text-navy tracking-tight mb-1.5">Set new password</h1>
+            <p className="text-[15px] text-slate-600">Choose a new password for your account.</p>
           </div>
 
-          <div className="bg-white dark:bg-white/[0.04] border border-black/10 dark:border-white/10 rounded-2xl shadow-sm p-8">
+          <div className="panel p-6 md:p-8">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm text-black/60 dark:text-white/60 mb-1">New password</label>
+                <label className="label">New password</label>
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className={inputClass}
+                  className="field"
                 />
               </div>
               <div>
-                <label className="block text-sm text-black/60 dark:text-white/60 mb-1">Confirm password</label>
+                <label className="label">Confirm password</label>
                 <input
                   type="password"
                   required
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
                   placeholder="••••••••"
-                  className={inputClass}
+                  className="field"
                 />
               </div>
 
-              {error && <p className="text-red-500 text-sm">{error}</p>}
+              {error && <p className="text-sm font-medium text-red-700">{error}</p>}
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-xl bg-black dark:bg-white text-white dark:text-black font-semibold text-sm hover:bg-black/80 dark:hover:bg-white/80 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="btn btn-primary w-full"
               >
                 {loading ? 'Updating…' : 'Update password'}
               </button>
@@ -83,9 +81,7 @@ export default function ResetPasswordPage() {
         </div>
       </section>
 
-      <footer className="border-t border-black/8 dark:border-white/8 py-8 px-6 text-center text-xs text-black/35 dark:text-white/35">
-        © {new Date().getFullYear()} FliteSmart · Prices sourced via Kiwi.com · Not affiliated with any airline
-      </footer>
+      <Footer />
 
     </div>
   );

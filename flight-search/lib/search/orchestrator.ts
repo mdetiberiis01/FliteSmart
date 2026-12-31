@@ -11,6 +11,7 @@ import {
   ALERT_DATES_PER_DAY_SINGLE,
   MAX_DATES_PER_REGION_DESTINATION,
   MAX_DATES_SINGLE,
+  SEARCH_REUSE_SECONDS,
   rotateDates,
   spreadDates,
 } from './search-budget';
@@ -394,11 +395,12 @@ async function searchFlightsWithFallback(
   departureDate: string,
   returnDate?: string,
   userIp?: string,
-  cabinClass = 'economy'
+  cabinClass = 'economy',
+  reuseSeconds = SEARCH_REUSE_SECONDS
 ): Promise<ProviderReply & { dataSource: DataSource }> {
   const providers: [DataSource, () => Promise<ProviderReply>][] = [
     ['tequila', () => searchFlightsTequila(origin, destination, departureDate, returnDate, cabinClass)],
-    ['serpapi', () => searchFlights(origin, destination, departureDate, returnDate, cabinClass)],
+    ['serpapi', () => searchFlights(origin, destination, departureDate, returnDate, cabinClass, reuseSeconds)],
     ['amadeus', async () => ({
       flights: mapAmadeusOffers(
         await getFlightOffers(origin, destination, departureDate, returnDate, 1, cabinClass), departureDate, returnDate
@@ -493,6 +495,8 @@ export async function orchestrateSearch(
 ): Promise<SearchResult[]> {
   const { origin, destination, flexibility, customDateStart, customDateEnd, tripDays = 7, cabinClass = 'economy', travelers = 1, maxBudget, tripType = 'roundtrip' } = params;
   const isOneWay = tripType === 'oneway';
+  // An alert email must quote today's price, so alert checks never reuse an earlier lookup.
+  const reuseSeconds = options.alertDay !== undefined ? 0 : SEARCH_REUSE_SECONDS;
 
   const destinationCodes = await resolveDestination(destination);
   if (!destinationCodes.length) return [];
@@ -541,7 +545,7 @@ export async function orchestrateSearch(
       await Promise.all(
         searchDates.map(async (dep) => {
           const { flights, pricePoints, dataSource, failed } = await searchFlightsWithFallback(
-            origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass
+            origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass, reuseSeconds
           );
           if (finished) return;
           if (!failed) checked++;

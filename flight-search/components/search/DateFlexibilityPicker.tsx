@@ -1,18 +1,26 @@
 'use client';
 
 import { SearchParams } from '@/types/search';
-import { motion } from 'framer-motion';
 
 type Flexibility = SearchParams['flexibility'];
 
-const OPTIONS: { value: Flexibility; label: string }[] = [
-  { value: 'anytime', label: 'Anytime' },
-  { value: 'spring', label: 'Spring' },
-  { value: 'summer', label: 'Summer' },
-  { value: 'fall', label: 'Fall' },
-  { value: 'winter', label: 'Winter' },
-  { value: 'custom', label: 'Custom' },
+const OPTIONS: { value: Flexibility; label: string; detail: string }[] = [
+  { value: 'anytime', label: 'Anytime', detail: 'All year' },
+  { value: 'spring', label: 'Spring', detail: 'Mar to May' },
+  { value: 'summer', label: 'Summer', detail: 'Jun to Aug' },
+  { value: 'fall', label: 'Fall', detail: 'Sep to Nov' },
+  { value: 'winter', label: 'Winter', detail: 'Dec to Feb' },
+  { value: 'custom', label: 'Set dates', detail: 'Your range' },
 ];
+
+function shortDate(date: string): string {
+  return new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export function flexibilityLabel(value: string, start?: string, end?: string): string {
+  if (value === 'custom') return start && end ? `${shortDate(start)} – ${shortDate(end)}` : 'Set dates';
+  return OPTIONS.find((o) => o.value === value)?.label ?? value;
+}
 
 interface Props {
   value: Flexibility;
@@ -22,54 +30,49 @@ interface Props {
 }
 
 export function DateFlexibilityPicker({ value, customStart, customEnd, onChange }: Props) {
+  const today = new Date().toLocaleDateString('en-CA');
   return (
-    <div>
-      <label className="block text-sm text-slate-600 mb-2">When?</label>
-      <div className="flex flex-wrap gap-2">
+    <fieldset>
+      <legend className="label">When do you want to leave?</legend>
+      <div className="grid grid-cols-3 gap-2">
         {OPTIONS.map((opt) => (
-          <motion.button
+          <button
             key={opt.value}
             type="button"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            aria-pressed={value === opt.value}
             onClick={() => onChange(opt.value)}
-            className={`px-4 py-2 rounded-full text-sm font-medium transition-all border ${
-              value === opt.value
-                ? 'bg-slate-900 border-slate-900 text-white shadow-lg shadow-slate-900/10'
-                : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-            }`}
+            className="choice h-auto py-2 text-left"
           >
-            {opt.label}
-          </motion.button>
+            <span className="block">{opt.label}</span>
+            <span className="block text-xs font-normal text-slate-500">{opt.detail}</span>
+          </button>
         ))}
       </div>
 
       {value === 'custom' && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          className="mt-3 grid grid-cols-2 gap-3"
-        >
-          <div>
-            <label className="block text-xs text-slate-500 mb-1">From</label>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <label>
+            <span className="label">Earliest</span>
             <input
               type="date"
+              min={today}
               value={customStart || ''}
-              onChange={(e) => onChange('custom', e.target.value, customEnd)}
-              className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+              onChange={(e) => onChange('custom', e.target.value, customEnd && customEnd < e.target.value ? e.target.value : customEnd)}
+              className="field px-3"
             />
-          </div>
-          <div>
-            <label className="block text-xs text-slate-500 mb-1">To</label>
+          </label>
+          <label>
+            <span className="label">Latest</span>
             <input
               type="date"
+              min={customStart || today}
               value={customEnd || ''}
               onChange={(e) => onChange('custom', customStart, e.target.value)}
-              className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
+              className="field px-3"
             />
-          </div>
-        </motion.div>
+          </label>
+        </div>
       )}
-    </div>
+    </fieldset>
   );
 }

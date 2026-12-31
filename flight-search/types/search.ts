@@ -2,6 +2,7 @@ export interface SearchParams {
   origin: string;
   originName?: string;
   destination: string;
+  destinationLabel?: string; // display text, e.g. "London (LHR)"
   flexibility: 'anytime' | 'spring' | 'summer' | 'fall' | 'winter' | 'custom';
   customDateStart?: string;
   customDateEnd?: string;
