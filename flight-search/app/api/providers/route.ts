@@ -87,13 +87,13 @@ async function testAviasales(dep: string, ret: string): Promise<ProviderStatus> 
   if (!token) return { configured: false, result: 'skipped' };
 
   try {
-    const { searchFlightsAviasales } = await import('@/lib/aviasales/flight-search');
-    const r = await searchFlightsAviasales('JFK', 'LHR', dep, ret);
+    const { findAviasalesFares } = await import('@/lib/aviasales/flight-search');
+    const fares = await findAviasalesFares('JFK', 'LHR', dep.slice(0, 7), 7);
     return {
       configured: true,
-      result: r.flights.length > 0 ? 'ok' : 'no_results',
-      count: r.flights.length,
-      samplePrice: r.flights[0]?.price,
+      result: fares.length > 0 ? 'ok' : 'no_results',
+      count: fares.length,
+      samplePrice: fares[0]?.price,
     };
   } catch (err) {
     return { configured: true, result: 'error', error: String(err) };

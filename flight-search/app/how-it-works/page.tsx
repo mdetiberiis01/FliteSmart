@@ -34,16 +34,16 @@ const SECTIONS = [
   },
   {
     title: 'Deal Ratings',
-    desc: 'We compare each price to its 12-month low, then label it Great deal, Good deal, Fair price or Higher than usual. A fare that matches the lowest price of the year is marked 12-month low.',
+    desc: 'We compare each price to its 12-month low, then label it Great deal, Good deal, Fair price or Higher than usual. A fare that matches the lowest price of the year is marked 12-month low. Fares from Aviasales have no rating, because the history comes from Google Flights.',
   },
   hasBookingPartner()
     ? {
-        title: 'Book on Another Site',
-        desc: 'Each result names the site it opens, usually Aviasales, with your route and dates filled in. Prices there can differ from ours. We may earn a commission if you book, and it never changes the order of your results.',
+        title: 'Book the Flight You Picked',
+        desc: 'View deal opens the same flight on the site named under it: Aviasales or Google Flights, whichever our price came from, with no booking fees from us. Aviasales prices can be up to two days old, so the price may have moved when you get there. We may earn a commission if you book on Aviasales, and it never changes the order of your results.',
       }
     : {
-        title: 'Book Direct on Google Flights',
-        desc: 'Every result links directly to Google Flights for that exact route and date, with no booking fees from us. You compare here and book there.',
+        title: 'Book the Flight You Picked',
+        desc: 'View deal opens the same flight on the site named under it: Aviasales or Google Flights, whichever our price came from, with no booking fees from us. You compare here and book there.',
       },
   {
     title: 'Price Alerts',

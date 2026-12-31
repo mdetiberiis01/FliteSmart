@@ -18,6 +18,15 @@ export interface PricePoint {
   price: number;
 }
 
+/** One flight number, as booked. */
+export interface FlightSegment {
+  from: string; // IATA code
+  to: string;
+  date: string; // YYYY-MM-DD, local to the departure airport
+  airline: string; // IATA code, e.g. "FI"
+  number: string; // e.g. "614"
+}
+
 /** One direction of a trip. Times are local to each airport. */
 export interface FlightLeg {
   airline: string;
@@ -31,6 +40,7 @@ export interface FlightLeg {
   arrivalHour?: number;
   arrivalTime?: string; // HH:MM
   arrivalDayOffset?: number; // days after departure
+  segments?: FlightSegment[]; // every flight in order, when the provider names them all
 }
 
 export interface SearchResult extends FlightLeg {
@@ -50,6 +60,8 @@ export interface SearchResult extends FlightLeg {
   departureToken?: string;
   bookingUrl?: string;
   bookingToken?: string;
+  /** Names the Aviasales ticket this price is for. See readTicket. */
+  aviasalesTicket?: string;
   historicalLow: number | null;
   avg12m: number | null;
   dealRating: 'great' | 'good' | 'fair' | 'above-average' | 'unknown';

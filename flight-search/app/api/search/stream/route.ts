@@ -12,7 +12,6 @@ export async function POST(req: NextRequest) {
     return new Response(JSON.stringify({ error: 'Missing origin or destination' }), { status: 400 });
   }
 
-  const userIp = req.headers.get('x-forwarded-for') ?? undefined;
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
@@ -27,7 +26,7 @@ export async function POST(req: NextRequest) {
 
       try {
         let coverage: SearchCoverage | undefined;
-        const results = await orchestrateSearch(params, userIp, (batch) => send({ results: batch }), {
+        const results = await orchestrateSearch(params, (batch) => send({ results: batch }), {
           onCoverage: (c) => { coverage = c; },
         });
         const incomplete = coverage !== undefined && coverage.checked < coverage.planned;

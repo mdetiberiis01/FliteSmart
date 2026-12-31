@@ -3,7 +3,7 @@ import { pauseLinks } from '@/lib/alerts/pause-link';
 import type { AlertDecision } from '@/lib/alerts/rules';
 import type { PriceAlert } from '@/lib/supabase/alerts';
 import type { SearchResult } from '@/types/search';
-import { getBookingLink } from '../booking/booking-link';
+import { getBookingLinks } from '../booking/booking-link';
 
 /** Names and links come from people and flight providers, so they must not be read as HTML. */
 function escapeHtml(value: string): string {
@@ -205,8 +205,8 @@ function buildAlertEmailHtml(
   };
   const alertOriginName = escapeHtml(rawOriginName);
   const hasReturn = !!result.returnDate;
-  const booking = getBookingLink(rawResult, 'economy', 1, 'alert_email');
-  const bookingHref = escapeHtml(new URL(booking.url, APP_URL).toString());
+  const { main, compare } = getBookingLinks(rawResult, 'economy', 1, 'alert_email');
+  const href = (link: { url: string }) => escapeHtml(new URL(link.url, APP_URL).toString());
 
   const year = new Date().getFullYear();
 
@@ -280,12 +280,16 @@ function buildAlertEmailHtml(
             </table>
 
             <!-- CTA -->
-            <a href="${bookingHref}"
+            <a href="${href(main)}"
                style="display:block;text-align:center;background:#0077b6;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 24px;border-radius:12px;margin-bottom:12px;">
-              View on ${booking.siteName} →
+              View on ${main.siteName} →
             </a>
-            ${booking.isPartner ? `<p style="margin:0 0 12px;text-align:center;font-size:12px;color:#64748b;">
-              We may earn a commission if you book through this link.
+            ${compare ? `<a href="${href(compare)}"
+               style="display:block;text-align:center;color:#0077b6;font-size:13px;padding:4px;">
+              Compare on ${compare.siteName}
+            </a>` : ''}
+            ${compare || main.isPartner ? `<p style="margin:0 0 12px;text-align:center;font-size:12px;color:#64748b;">
+              We may earn a commission if you book on Aviasales.
             </p>` : ''}
             <a href="${APP_URL}/account/alerts"
                style="display:block;text-align:center;color:#94a3b8;text-decoration:none;font-size:12px;padding:4px;">

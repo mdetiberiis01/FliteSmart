@@ -9,7 +9,7 @@ const TIMEOUT_MS: Record<Provider, number> = {
   serpapi: 20_000,
   tequila: 6_000,
   amadeus: 8_000,
-  aviasales: 8_000,
+  aviasales: 4_000, // asked before SerpApi, so a search waits for it
 };
 
 const PAUSE_MS = 2 * 60 * 1000;

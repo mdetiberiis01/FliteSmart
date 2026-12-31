@@ -37,7 +37,14 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Booking links and commission
 
-Booking links open Google Flights, which pays nothing, until these three settings are present. With all three, links open the same search on Aviasales through Travelpayouts and bookings earn commission.
+View deal opens the flight we show on the site its price came from.
+
+- **Aviasales** is asked first for economy fares. It is free and returns prices that other people's searches found, so busy routes in the next two months are covered well and others barely. We only use prices found today or yesterday, and open the same ticket. Bookings there earn commission.
+- **Google Flights** (paid SerpApi lookups) fills in every date Aviasales has no price for, other cabins, and all price alerts. Those links open the exact flight and pay nothing, with a second link, Compare on Aviasales, that does.
+
+The two are never mixed: price history, deal ratings and the public route pages use Google prices only.
+
+Commission needs these three settings:
 
 First add flitesmart.com as a project in Travelpayouts and check that the project is connected to the Aviasales program; join it if not. Without that, clicks still open Aviasales but none of them are paid, and the log says `trs is not subscribed for brand`.
 
@@ -47,6 +54,6 @@ First add flitesmart.com as a project in Travelpayouts and check that the projec
 | `TRAVELPAYOUTS_MARKER` | Your partner ID (a number) |
 | `TRAVELPAYOUTS_PROJECT_ID` | The ID shown beside the project in your project list |
 
-Pages read these at build time, so redeploy after changing them. To go back to Google Flights, remove any one of them and redeploy.
+Pages read these at build time, so redeploy after changing them. Removing one stops the commission and the compare links. To stop using Aviasales prices too, remove `AVIASALES_TOKEN`.
 
-`/api/book` turns each click into a tracked link. Travelpayouts reports show where the click came from as the SubID: `results`, `home`, `saved` or `alert_email`. If a log line says `untracked`, the visitor reached Aviasales but the click earns nothing; the line before it gives the reason.
+`/api/book` turns each click into a tracked link. Travelpayouts reports show where the click came from as the SubID: `results`, `saved`, `home` or `alert_email`. If a log line says `untracked`, the visitor reached Aviasales but the click earns nothing; the line before it gives the reason.

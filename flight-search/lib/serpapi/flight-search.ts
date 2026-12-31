@@ -1,5 +1,5 @@
-import { SerpApiFlightItinerary, SerpApiFlightsResponse } from '@/types/serpapi';
-import { FlightLeg, PricePoint } from '@/types/search';
+import { SerpApiFlightItinerary, SerpApiFlightLeg, SerpApiFlightsResponse } from '@/types/serpapi';
+import { FlightLeg, FlightSegment, PricePoint } from '@/types/search';
 import { SEARCH_REUSE_SECONDS } from '../search/search-budget';
 import { legTimes, minutesToIsoDuration, parseLocalTime } from '../search/clock';
 import { providerFetch, ProviderHttpError } from '../search/provider-fetch';
@@ -16,6 +16,7 @@ export interface FlightResult extends FlightLeg {
   departureToken?: string;
   bookingUrl?: string;
   bookingToken?: string;
+  aviasalesTicket?: string;
   seenAt?: string; // when Google Flights was checked; reused responses keep their original time
   origin?: string;
   destination?: string;
@@ -96,6 +97,20 @@ function itinerariesOf(data: SerpApiFlightsResponse): SerpApiFlightItinerary[] {
   return [...(data.best_flights ?? []), ...(data.other_flights ?? [])].filter((it) => (it.price ?? 0) > 0);
 }
 
+/** The flight numbers of a leg, or undefined if any is missing, because part of a leg can't be booked. */
+function toSegments(flights: SerpApiFlightLeg[] | undefined): FlightSegment[] | undefined {
+  const segments: FlightSegment[] = [];
+  for (const flight of flights ?? []) {
+    const [, airline, number] = /^([A-Z0-9]{2}) ?(\d{1,4})$/.exec(flight.flight_number ?? '') ?? [];
+    const from = flight.departure_airport?.id;
+    const to = flight.arrival_airport?.id;
+    const date = parseLocalTime(flight.departure_airport?.time).date;
+    if (!airline || !from || !to || !date) return undefined;
+    segments.push({ from, to, date, airline, number });
+  }
+  return segments.length ? segments : undefined;
+}
+
 function toLeg(it: SerpApiFlightItinerary): FlightLeg {
   const first = it.flights?.[0];
   const last = it.flights?.[it.flights.length - 1];
@@ -109,6 +124,7 @@ function toLeg(it: SerpApiFlightItinerary): FlightLeg {
     layoverDurations: layoverDurations?.length ? layoverDurations : undefined,
     duration: minutesToIsoDuration(it.total_duration ?? 0),
     ...legTimes(first?.departure_airport?.time, last?.arrival_airport?.time),
+    segments: toSegments(it.flights),
   };
 }
 

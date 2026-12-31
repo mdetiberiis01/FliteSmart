@@ -4,7 +4,7 @@ import { SearchParams, SearchResult, PricePoint } from '@/types/search';
 import { resolveDestination } from '../geo/resolve-destination';
 import { resolveRegionAirports } from '../geo/region-map';
 import { getAirportInfo } from '../geo/airport-lookup';
-import { getDateRanges, generateSearchDates, DateRange } from './date-ranges';
+import { getDateRanges, generateSearchDates, getSearchWindow, DateRange } from './date-ranges';
 import { mergeAndDeduplicateResults } from './result-merger';
 import {
   ALERT_DATES_PER_DAY_REGION,
@@ -20,7 +20,7 @@ import { searchFlightsTequila } from '../tequila/flight-search';
 import { getFlightOffers } from '../amadeus/flight-offers';
 import { AmadeusFlightOffer, AmadeusItinerary } from '@/types/amadeus';
 import { legTimes, parseLocalTime } from './clock';
-import { searchFlightsAviasales, searchFlightsAviasalesRealtime } from '../aviasales/flight-search';
+import { findAviasalesFares } from '../aviasales/flight-search';
 import { savePriceSnapshots, updatePriceSummary } from '../supabase/price-cache';
 import { FoundFare, saveRouteFares } from '../supabase/route-fares';
 import { dealRating } from '../utils/deal-rating';
@@ -387,7 +387,7 @@ function mapAmadeusOffers(offers: AmadeusFlightOffer[], fallbackDeparture: strin
     .sort((a, b) => a.price - b.price);
 }
 
-type DataSource = 'tequila' | 'serpapi' | 'amadeus' | 'aviasales';
+type DataSource = 'tequila' | 'serpapi' | 'amadeus';
 
 /** Asks each provider in turn until one has flights. `failed` means nobody did and at least one couldn't answer. */
 async function searchFlightsWithFallback(
@@ -395,7 +395,6 @@ async function searchFlightsWithFallback(
   destination: string,
   departureDate: string,
   returnDate?: string,
-  userIp?: string,
   cabinClass = 'economy',
   reuseSeconds = SEARCH_REUSE_SECONDS
 ): Promise<ProviderReply & { dataSource: DataSource }> {
@@ -409,13 +408,6 @@ async function searchFlightsWithFallback(
       pricePoints: [],
     })],
   ];
-  // Aviasales is only asked for economy fares, so it can't stand in for another cabin.
-  if (cabinClass === 'economy') {
-    providers.push(
-      ['aviasales', () => searchFlightsAviasalesRealtime(origin, destination, departureDate, returnDate, userIp)],
-      ['aviasales', () => searchFlightsAviasales(origin, destination, departureDate, returnDate)],
-    );
-  }
 
   let failed = false;
   for (const [dataSource, search] of providers) {
@@ -431,6 +423,21 @@ async function searchFlightsWithFallback(
   }
   console.warn(`[search] ${origin}→${destination} ${departureDate}: no flights${failed ? ', and a provider failed' : ''}`);
   return { flights: [], pricePoints: [], failed, dataSource: 'serpapi' };
+}
+
+/** Recent Aviasales fares on any day of the search window, in the months that are being searched. */
+async function findAviasalesFaresInWindow(
+  origin: string,
+  destination: string,
+  searchDates: string[],
+  { flexibility, customDateStart, customDateEnd }: SearchParams,
+  tripDays?: number
+): Promise<FlightResult[]> {
+  const window = getSearchWindow(flexibility, customDateStart, customDateEnd);
+  if (!window) return [];
+  const months = [...new Set(searchDates.map((date) => date.slice(0, 7)))];
+  const fares = await Promise.all(months.map((month) => findAviasalesFares(origin, destination, month, tripDays)));
+  return fares.flat().filter((fare) => fare.departureDate >= window.start && fare.departureDate <= window.end);
 }
 
 function buildResult(
@@ -490,12 +497,13 @@ export interface SearchCoverage {
 
 export async function orchestrateSearch(
   params: SearchParams,
-  userIp?: string,
   onBatch?: (results: SearchResult[]) => void,
   options: { alertDay?: number; onCoverage?: (coverage: SearchCoverage) => void } = {}
 ): Promise<SearchResult[]> {
   const { origin, destination, flexibility, customDateStart, customDateEnd, tripDays = 7, cabinClass = 'economy', travelers = 1, maxBudget, tripType = 'roundtrip' } = params;
   const isOneWay = tripType === 'oneway';
+  // Aviasales has economy prices only, up to two days old, which is too old for an alert.
+  const useAviasales = cabinClass === 'economy' && options.alertDay === undefined;
   // An alert email must quote today's price, so alert checks never reuse an earlier lookup.
   const reuseSeconds = options.alertDay !== undefined ? 0 : SEARCH_REUSE_SECONDS;
 
@@ -545,10 +553,24 @@ export async function orchestrateSearch(
       const combinedPricePoints: PricePoint[] = [];
       let lowest = Infinity;
 
+      // Aviasales first, because its prices are free and open the same ticket. Its fares carry no
+      // price history or rating: those come from Google Flights, and the two are never compared.
+      const aviasalesFares = useAviasales
+        ? await findAviasalesFaresInWindow(origin, destCode, searchDates, params, isOneWay ? undefined : tripDays)
+        : [];
+      if (finished) return;
+      const aviasalesResults = aviasalesFares.map((fare) => buildResult(origin, destCode, fare, [], 'aviasales'));
+      allResults.push(...aviasalesResults);
+      const shown = aviasalesResults.filter(withinBudget);
+      if (shown.length) onBatch?.(shown);
+      // A date whose Aviasales fare is over budget is still looked up, as Google may have a cheaper one.
+      const priced = new Set(shown.map((fare) => fare.departureDate));
+      checked += searchDates.filter((dep) => priced.has(dep)).length;
+
       await Promise.all(
-        searchDates.map(async (dep) => {
+        searchDates.filter((dep) => !priced.has(dep)).map(async (dep) => {
           const { flights, pricePoints, dataSource, failed } = await searchFlightsWithFallback(
-            origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass, reuseSeconds
+            origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), cabinClass, reuseSeconds
           );
           if (finished) return;
           if (!failed) checked++;

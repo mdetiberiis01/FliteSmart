@@ -75,7 +75,7 @@ async function runChecks() {
       }
       if (!searches.has(key)) {
         lookups += cost;
-        searches.set(key, orchestrateSearch(params, undefined, undefined, { alertDay }));
+        searches.set(key, orchestrateSearch(params, undefined, { alertDay }));
       }
 
       const found = (await searches.get(key)!).filter((r) => r.dataSource !== 'demo');

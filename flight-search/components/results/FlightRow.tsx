@@ -3,10 +3,10 @@
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SearchResult } from '@/types/search';
-import { getBookingLink } from '@/lib/booking/booking-link';
 import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { formatPrice } from '@/lib/utils/format-price';
 import { DealBadge } from './DealBadge';
+import { DealLinks } from './DealLinks';
 import { FlightLegs } from './FlightLegs';
 import { PriceHistory } from './PriceHistory';
 import { SaveFlightButton } from './SaveFlightButton';
@@ -23,7 +23,7 @@ export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip
   const historyId = useId();
   const returnState = useReturnLeg(result, cabinClass);
   const { price, returnLeg } = returnState;
-  const link = getBookingLink(result, cabinClass, travelers);
+  const shown = { ...result, price, returnLeg };
   const city = result.destinationCity || result.destination;
 
   return (
@@ -35,7 +35,7 @@ export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip
               <span className="font-semibold text-slate-900">{city}</span>
               {result.destinationCountry && `, ${result.destinationCountry}`}
             </h3>
-            <SaveFlightButton result={{ ...result, price, returnLeg }} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
+            <SaveFlightButton result={shown} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
           </div>
           <FlightLegs result={result} returnState={returnState} oneWay={tripType === 'oneway'} />
           {result.priceHistory.length > 1 && (
@@ -58,18 +58,7 @@ export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip
             <p className="mt-1 text-2xl leading-8 font-bold text-slate-900 tabular-nums">{formatPrice(price, result.currency)}</p>
             <p className="text-[13px] leading-5 text-slate-600">per person</p>
           </div>
-          <div className="sm:text-center">
-            <a
-              href={link.url}
-              target="_blank"
-              rel={link.isPartner ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
-              aria-label={`View deal to ${city} for ${formatPrice(price, result.currency)} on ${link.siteName}`}
-              className="btn btn-primary sm:w-full"
-            >
-              View deal
-            </a>
-            <p className="mt-1 text-center text-xs text-slate-600">{link.siteName}</p>
-          </div>
+          <DealLinks result={shown} cabinClass={cabinClass} travelers={travelers} />
         </div>
       </div>
       {showHistory && (

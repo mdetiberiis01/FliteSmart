@@ -9,7 +9,7 @@ import { AccountShell } from '@/components/account/AccountShell';
 import { FlightLegs } from '@/components/results/FlightLegs';
 import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { useSavedFlights } from '@/hooks/useSavedFlights';
-import { getBookingLink, hasBookingPartner } from '@/lib/booking/booking-link';
+import { getBookingLinks, hasBookingPartner } from '@/lib/booking/booking-link';
 import { alertHref, hasDeparted, priceCheckHref } from '@/lib/saved-flights/links';
 import { SavedFlightsUnavailableError, toSearchResult, type SavedFlight } from '@/lib/supabase/saved-flights';
 import { formatPrice } from '@/lib/utils/format-price';
@@ -98,7 +98,7 @@ export default function SavedPage() {
           <section>
             <p className="mb-3 text-sm text-slate-600">
               Prices are from the day you saved each flight and may have changed.
-              {hasBookingPartner() && ' We may earn a commission when you book through these links.'}
+              {hasBookingPartner() && ' We may earn a commission when you book on Aviasales.'}
             </p>
             <ul className="space-y-3">
               {upcoming.map((f) => <SavedCard key={f.flight_key} flight={f} onRemove={handleRemove} />)}
@@ -147,7 +147,7 @@ function SavedCard({ flight, onRemove, departed = false }: {
   const result = toSearchResult(flight);
   // Shows the return flight if it was known when saved. There is no token, so nothing is looked up.
   const returnState = useReturnLeg(result, flight.cabin_class);
-  const link = getBookingLink(result, flight.cabin_class, flight.travelers, 'saved');
+  const { main, compare } = getBookingLinks(result, flight.cabin_class, flight.travelers, 'saved');
   const place = result.destinationCity || flight.destination;
   const checkHref = departed ? null : priceCheckHref(flight);
   const setAlertHref = departed ? null : alertHref(flight);
@@ -183,13 +183,24 @@ function SavedCard({ flight, onRemove, departed = false }: {
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-4 py-3 sm:px-5">
         {!departed && (
           <a
-            href={link.url}
+            href={main.url}
             target="_blank"
-            rel={link.isPartner ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
-            aria-label={`View flight to ${place} on ${link.siteName}`}
+            rel={main.isPartner ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
+            aria-label={`View flight to ${place} on ${main.siteName}`}
             className="btn btn-primary btn-sm"
           >
-            View on {link.siteName}
+            View on {main.siteName}
+          </a>
+        )}
+        {!departed && compare && (
+          <a
+            href={compare.url}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            aria-label={`Compare flights to ${place} on ${compare.siteName}`}
+            className="btn btn-secondary btn-sm"
+          >
+            Compare on {compare.siteName}
           </a>
         )}
         {checkHref && <Link href={checkHref} className="btn btn-secondary btn-sm">Check price now</Link>}

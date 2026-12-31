@@ -113,6 +113,6 @@ describe('GET /api/alerts/check', () => {
     mocks.getActiveAlerts.mockResolvedValue([{ id: 'a', email: 'a@example.com', origin: 'JFK', destination: 'LHR', max_price: 300, flexibility: 'summer', trip_days: 10 }]);
     await check('Bearer s3cret');
     expect(mocks.orchestrateSearch.mock.calls[0][0]).toMatchObject({ flexibility: 'summer', tripDays: 10 });
-    expect(mocks.orchestrateSearch.mock.calls[0][3]).toEqual({ alertDay: expect.any(Number) });
+    expect(mocks.orchestrateSearch.mock.calls[0][2]).toEqual({ alertDay: expect.any(Number) });
   });
 });
