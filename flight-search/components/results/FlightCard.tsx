@@ -1,6 +1,7 @@
 'use client';
 
 import { getBookingLink } from '@/lib/booking/booking-link';
+import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { formatPrice } from '@/lib/utils/format-price';
 import { DealBadge } from './DealBadge';
 import { FlightLegs } from './FlightLegs';
@@ -9,6 +10,8 @@ import { PriceHistory } from './PriceHistory';
 import { SaveFlightButton } from './SaveFlightButton';
 
 export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtrip' }: FlightResultProps) {
+  const returnState = useReturnLeg(result, cabinClass);
+  const { price, returnLeg } = returnState;
   const link = getBookingLink(result, cabinClass, travelers);
   const city = result.destinationCity || result.destination;
 
@@ -21,14 +24,14 @@ export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtri
           <DealBadge rating={result.dealRating} percent={result.dealPercent} />
         </div>
         <div className="text-right shrink-0">
-          <p className="text-2xl leading-8 font-bold text-slate-900 tabular-nums">{formatPrice(result.price, result.currency)}</p>
+          <p className="text-2xl leading-8 font-bold text-slate-900 tabular-nums">{formatPrice(price, result.currency)}</p>
           <p className="text-[13px] text-slate-600">per person</p>
           <div className="-mr-2 mt-1">
-            <SaveFlightButton result={result} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
+            <SaveFlightButton result={{ ...result, price, returnLeg }} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
           </div>
         </div>
       </div>
-      <div className="px-5 pb-4 flex-1"><FlightLegs result={result} oneWay={tripType === 'oneway'} /></div>
+      <div className="px-5 pb-4 flex-1"><FlightLegs result={result} returnState={returnState} oneWay={tripType === 'oneway'} /></div>
       {result.priceHistory.length > 1 && (
         <div className="px-5 py-4 border-t border-slate-200"><PriceHistory result={result} /></div>
       )}
@@ -37,7 +40,7 @@ export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtri
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`View deal to ${city} for ${formatPrice(result.price, result.currency)} on ${link.siteName}`}
+          aria-label={`View deal to ${city} for ${formatPrice(price, result.currency)} on ${link.siteName}`}
           className="btn btn-primary w-full"
         >
           View deal

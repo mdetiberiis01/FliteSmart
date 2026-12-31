@@ -7,6 +7,7 @@ import { Bookmark, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AccountShell } from '@/components/account/AccountShell';
 import { FlightLegs } from '@/components/results/FlightLegs';
+import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { useSavedFlights } from '@/hooks/useSavedFlights';
 import { getBookingLink } from '@/lib/booking/booking-link';
 import { alertHref, hasDeparted, priceCheckHref } from '@/lib/saved-flights/links';
@@ -143,6 +144,8 @@ function SavedCard({ flight, onRemove, departed = false }: {
   departed?: boolean;
 }) {
   const result = toSearchResult(flight);
+  // Shows the return flight if it was known when saved. There is no token, so nothing is looked up.
+  const returnState = useReturnLeg(result, flight.cabin_class);
   const link = getBookingLink(result, flight.cabin_class, flight.travelers);
   const place = result.destinationCity || flight.destination;
   const checkHref = departed ? null : priceCheckHref(flight);
@@ -161,7 +164,7 @@ function SavedCard({ flight, onRemove, departed = false }: {
             <span className="font-semibold text-slate-900">{place}</span>
             {result.destinationCountry && `, ${result.destinationCountry}`}
           </h3>
-          <FlightLegs result={result} oneWay={!flight.return_date} />
+          <FlightLegs result={result} returnState={returnState} oneWay={!flight.return_date} />
         </div>
         <div className="border-t border-slate-200 p-4 sm:w-48 sm:border-l sm:border-t-0 sm:p-5">
           <p className={`text-2xl font-bold leading-8 tabular-nums ${departed ? 'text-slate-500' : 'text-slate-900'}`}>

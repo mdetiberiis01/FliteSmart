@@ -26,6 +26,15 @@ describe('saved flights', () => {
     expect(toSearchResult(saved())).toMatchObject({ destination: 'LHR', returnDate: '2027-03-12', priceHistory: [] });
   });
 
+  it('keep a known return flight, and never a token that could start a paid lookup', () => {
+    const returnLeg = { airline: 'British Airways', airlineCode: 'BA', stops: 0, duration: 'PT8H' };
+    const known = { ...result, returnLeg, departureToken: 'paid-token' };
+    const restored = toSearchResult({ ...saved(), ...toSavedFlight(known) });
+    expect(restored.returnLeg).toEqual(returnLeg);
+    expect(restored.departureToken).toBeUndefined();
+    expect(toSavedFlight(known, { tripType: 'oneway' }).details.returnLeg).toBeUndefined();
+  });
+
   it('check the price of one date only', () => {
     expect(query(priceCheckHref(saved(), now))).toMatchObject({
       flexibility: 'custom', customDateStart: '2027-03-02', customDateEnd: '2027-03-02', tripDays: '10',

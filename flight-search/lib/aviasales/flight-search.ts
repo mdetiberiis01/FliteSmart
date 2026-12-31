@@ -9,19 +9,13 @@
  */
 
 import crypto from 'crypto';
-import { FlightResult } from '../serpapi/flight-search';
-import { PricePoint } from '@/types/search';
+import { FlightResult, ProviderReply } from '../serpapi/flight-search';
+import { legTimes, minutesToIsoDuration, parseLocalTime } from '../search/clock';
+import { providerFetch } from '../search/provider-fetch';
 
 const AVIASALES_TOKEN = process.env.AVIASALES_TOKEN || '';
 const TRAVELPAYOUTS_MARKER = process.env.TRAVELPAYOUTS_MARKER || '';
 const REALTIME_HOST = process.env.NEXT_PUBLIC_APP_URL?.replace(/^https?:\/\//, '') || 'localhost';
-
-function minutesToIsoDuration(minutes: number): string {
-  if (!minutes) return 'PT0H';
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m > 0 ? `PT${h}H${m}M` : `PT${h}H`;
-}
 
 interface AviasalesResult {
   origin: string;
@@ -45,7 +39,7 @@ export async function searchFlightsAviasales(
   destination: string,
   departureDate: string,
   returnDate?: string
-): Promise<{ flights: FlightResult[]; pricePoints: PricePoint[] }> {
+): Promise<ProviderReply> {
   if (!AVIASALES_TOKEN) return { flights: [], pricePoints: [] };
 
   try {
@@ -66,11 +60,8 @@ export async function searchFlightsAviasales(
       url.searchParams.set('one_way', 'true');
     }
 
-    const response = await fetch(url.toString());
-    if (!response.ok) {
-      console.error('[aviasales]', response.status, await response.text().catch(() => ''));
-      return { flights: [], pricePoints: [] };
-    }
+    // Prices are per month and refreshed about every 20 minutes, so dates in the same month share one call.
+    const response = await providerFetch('aviasales', url.toString(), { next: { revalidate: 20 * 60 } });
 
     const data = await response.json();
     if (!data.success || !Array.isArray(data.data)) {
@@ -105,7 +96,9 @@ export async function searchFlightsAviasales(
           airline: airlineCode,
           airlineCode,
           stops: item.transfers ?? 0,
-          duration: minutesToIsoDuration(item.duration_to),
+          duration: minutesToIsoDuration(item.duration_to ?? 0),
+          departureHour: parseLocalTime(item.departure_at).hour,
+          departureTime: parseLocalTime(item.departure_at).time,
           departureDate: depDate,
           returnDate: retDate,
           bookingUrl,
@@ -118,7 +111,7 @@ export async function searchFlightsAviasales(
     return { flights, pricePoints: [] };
   } catch (err) {
     console.error('[aviasales]', err);
-    return { flights: [], pricePoints: [] };
+    return { flights: [], pricePoints: [], failed: true };
   }
 }
 
@@ -168,13 +161,30 @@ interface RealtimeChunk {
   search_id?: string;
 }
 
+function toLeg(flights: RealtimeFlight[]) {
+  const first = flights[0];
+  const last = flights[flights.length - 1];
+  // `delay` is the wait before each flight, so the delay on flight i+1 is the layover after flight i.
+  const layovers = flights.slice(0, -1).map((f) => f.arrival).filter(Boolean);
+  const layoverDurations = flights.slice(1).map((f) => f.delay).filter((d) => d > 0);
+  return {
+    airline: first.operating_carrier ?? '',
+    airlineCode: first.operating_carrier ?? '',
+    stops: flights.length - 1,
+    layovers: layovers.length > 0 ? layovers : undefined,
+    layoverDurations: layoverDurations.length > 0 ? layoverDurations : undefined,
+    duration: minutesToIsoDuration(flights.reduce((sum, f) => sum + f.duration + f.delay, 0)),
+    ...legTimes(`${first.departure_date} ${first.departure_time}`, `${last.arrival_date} ${last.arrival_time}`),
+  };
+}
+
 export async function searchFlightsAviasalesRealtime(
   origin: string,
   destination: string,
   departureDate: string,
   returnDate?: string,
   userIp: string = '127.0.0.1'
-): Promise<{ flights: FlightResult[]; pricePoints: PricePoint[] }> {
+): Promise<ProviderReply> {
   if (!AVIASALES_TOKEN || !TRAVELPAYOUTS_MARKER) return { flights: [], pricePoints: [] };
 
   try {
@@ -197,16 +207,11 @@ export async function searchFlightsAviasalesRealtime(
     const signature = buildSignature(AVIASALES_TOKEN, TRAVELPAYOUTS_MARKER, bodyWithoutSignature);
     const body = { ...bodyWithoutSignature, signature };
 
-    const initRes = await fetch('https://api.travelpayouts.com/v1/flight_search', {
+    const initRes = await providerFetch('aviasales', 'https://api.travelpayouts.com/v1/flight_search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Access-Token': AVIASALES_TOKEN },
       body: JSON.stringify(body),
     });
-
-    if (!initRes.ok) {
-      console.error('[aviasales-realtime] init failed', initRes.status, await initRes.text().catch(() => ''));
-      return { flights: [], pricePoints: [] };
-    }
 
     const initData = await initRes.json();
     const searchId: string = initData.search_id;
@@ -222,10 +227,10 @@ export async function searchFlightsAviasalesRealtime(
 
     for (let i = 0; i < maxPolls; i++) {
       await new Promise((r) => setTimeout(r, 500));
-      const pollRes = await fetch(resultsUrl, {
+      const pollRes = await providerFetch('aviasales', resultsUrl, {
         headers: { 'X-Access-Token': AVIASALES_TOKEN },
-      });
-      if (!pollRes.ok) break;
+      }).catch(() => null);
+      if (!pollRes) break; // keep what arrived before the failure
 
       const chunks: RealtimeChunk[] = await pollRes.json();
       for (const chunk of chunks) {
@@ -245,27 +250,7 @@ export async function searchFlightsAviasalesRealtime(
     const mapped: (FlightResult | null)[] = allProposals.map((proposal) => {
       const outboundFlights = proposal.segment[0]?.flight ?? [];
       if (outboundFlights.length === 0) return null;
-
-      const firstLeg = outboundFlights[0];
-      const lastLeg = outboundFlights[outboundFlights.length - 1];
-      const airlineCode = firstLeg.operating_carrier ?? '';
-
-      // Layovers = arrival airport of each leg except the last.
-      // delay is the connection time BEFORE each leg (how long you waited at the transfer airport).
-      // So delay on flight[i+1] is the layover duration at flight[i].arrival.
-      const layovers = outboundFlights.length > 1
-        ? outboundFlights.slice(0, -1).map((f) => f.arrival).filter(Boolean)
-        : undefined;
-      const layoverDurations = outboundFlights.length > 1
-        ? outboundFlights.slice(1).map((f) => f.delay).filter((d) => d > 0)
-        : undefined;
-
-      // Total journey = sum of all flight durations + all pre-flight delays (connections).
-      // No subtraction needed — each flight's delay is the wait before that leg, all legit.
-      const totalMinutes = outboundFlights.reduce((s, f) => s + f.duration + f.delay, 0);
-      const h = Math.floor(totalMinutes / 60);
-      const m = totalMinutes % 60;
-      const duration = m > 0 ? `PT${h}H${m}M` : `PT${h}H`;
+      const returnFlights = returnDate ? proposal.segment[1]?.flight ?? [] : [];
 
       const priceEntry = Object.values(proposal.terms ?? {})[0];
       const price = priceEntry?.price ?? 0;
@@ -279,14 +264,10 @@ export async function searchFlightsAviasalesRealtime(
 
       const result: FlightResult = {
         price,
-        airline: airlineCode,
-        airlineCode,
-        stops: outboundFlights.length - 1,
-        layovers: layovers && layovers.length > 0 ? layovers : undefined,
-        layoverDurations: layoverDurations && layoverDurations.length > 0 ? layoverDurations : undefined,
-        duration,
-        departureDate: firstLeg.departure_date ?? departureDate,
-        returnDate,
+        ...toLeg(outboundFlights),
+        departureDate: outboundFlights[0].departure_date ?? departureDate,
+        returnDate: returnFlights[0]?.departure_date ?? returnDate,
+        returnLeg: returnFlights.length > 0 ? toLeg(returnFlights) : undefined,
         bookingUrl,
         origin,
         destination,
@@ -301,6 +282,6 @@ export async function searchFlightsAviasalesRealtime(
     return { flights, pricePoints: [] };
   } catch (err) {
     console.error('[aviasales-realtime]', err);
-    return { flights: [], pricePoints: [] };
+    return { flights: [], pricePoints: [], failed: true };
   }
 }

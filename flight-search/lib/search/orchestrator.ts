@@ -15,10 +15,11 @@ import {
   rotateDates,
   spreadDates,
 } from './search-budget';
-import { searchFlights } from '../serpapi/flight-search';
+import { FlightResult, ProviderReply, searchFlights } from '../serpapi/flight-search';
 import { searchFlightsTequila } from '../tequila/flight-search';
 import { getFlightOffers } from '../amadeus/flight-offers';
-import { AmadeusFlightOffer } from '@/types/amadeus';
+import { AmadeusFlightOffer, AmadeusItinerary } from '@/types/amadeus';
+import { legTimes, parseLocalTime } from './clock';
 import { searchFlightsAviasales, searchFlightsAviasalesRealtime } from '../aviasales/flight-search';
 import { savePriceSnapshots, updatePriceSummary } from '../supabase/price-cache';
 import { dealRating } from '../utils/deal-rating';
@@ -272,8 +273,7 @@ function makeDemoResults(
     const durationHours = parseInt(durationMatch?.[1] ?? '0') + Math.round(parseInt(durationMatch?.[2] ?? '0') / 60);
     const departureHour = DEP_HOURS[i % DEP_HOURS.length];
     const arrivalHour = (departureHour + durationHours) % 24;
-    const returnDepartureHour = (arrivalHour + 2) % 24;
-    const returnArrivalHour = (returnDepartureHour + durationHours) % 24;
+    const layovers = dest.stops > 0 ? DEMO_LAYOVERS[dest.iataCode] : undefined;
 
     return {
       id: `demo-${origin}-${dest.iataCode}-${i}`,
@@ -285,15 +285,22 @@ function makeDemoResults(
       departureDate: depDate,
       departureHour,
       arrivalHour,
-      returnDepartureHour,
-      returnArrivalHour,
+      returnLeg: {
+        airline: dest.airline,
+        airlineCode: dest.airlineCode,
+        stops: dest.stops,
+        layovers,
+        duration: dest.duration,
+        departureHour: 10,
+        arrivalHour: (10 + durationHours) % 24,
+      },
       returnDate: retDate,
       price,
       currency: 'USD',
       airline: dest.airline,
       airlineCode: dest.airlineCode,
       stops: dest.stops,
-      layovers: dest.stops > 0 ? DEMO_LAYOVERS[dest.iataCode] : undefined,
+      layovers,
       duration: dest.duration,
       historicalLow,
       avg12m,
@@ -349,39 +356,39 @@ async function cachePriceData(
   }
 }
 
-function mapAmadeusOffers(
-  offers: AmadeusFlightOffer[],
-  fallbackDeparture: string,
-  fallbackReturn?: string
-): import('../serpapi/flight-search').FlightResult[] {
+function amadeusLeg(itinerary: AmadeusItinerary | undefined, airlineCode: string) {
+  const segments = itinerary?.segments ?? [];
+  const layovers = segments.slice(0, -1).map((s) => s.arrival.iataCode).filter(Boolean);
+  return {
+    airline: airlineCode,
+    airlineCode,
+    stops: Math.max(0, segments.length - 1),
+    layovers: layovers.length > 0 ? layovers : undefined,
+    duration: itinerary?.duration ?? 'PT0H',
+    ...legTimes(segments[0]?.departure?.at, segments[segments.length - 1]?.arrival?.at),
+  };
+}
+
+function mapAmadeusOffers(offers: AmadeusFlightOffer[], fallbackDeparture: string, fallbackReturn?: string): FlightResult[] {
   return offers
     .filter((o) => parseFloat(o.price.total) > 0)
     .map((o) => {
-      const outbound = o.itineraries[0];
+      const [outbound, inbound] = o.itineraries;
       const airlineCode = o.validatingAirlineCodes[0] ?? '';
-      const depAt = outbound?.segments[0]?.departure?.at ?? '';
-      const depDate = depAt ? depAt.split('T')[0] : fallbackDeparture;
-      const inbound = o.itineraries[1];
-      const retAt = inbound?.segments[0]?.departure?.at ?? '';
-      const retDate = retAt ? retAt.split('T')[0] : fallbackReturn;
-      const segments = outbound?.segments ?? [];
-      const layovers = segments.length > 1
-        ? segments.slice(0, -1).map((s) => s.arrival.iataCode).filter(Boolean)
-        : undefined;
       return {
+        ...amadeusLeg(outbound, airlineCode),
         price: parseFloat(o.price.total),
-        airline: airlineCode,
-        airlineCode,
-        stops: Math.max(0, segments.length - 1),
-        layovers: layovers && layovers.length > 0 ? layovers : undefined,
-        duration: outbound?.duration ?? 'PT0H',
-        departureDate: depDate,
-        returnDate: retDate,
+        departureDate: parseLocalTime(outbound?.segments[0]?.departure?.at).date ?? fallbackDeparture,
+        returnDate: parseLocalTime(inbound?.segments[0]?.departure?.at).date ?? fallbackReturn,
+        returnLeg: inbound ? amadeusLeg(inbound, airlineCode) : undefined,
       };
     })
     .sort((a, b) => a.price - b.price);
 }
 
+type DataSource = 'tequila' | 'serpapi' | 'amadeus' | 'aviasales';
+
+/** Asks each provider in turn until one has flights. `failed` means nobody did and at least one couldn't answer. */
 async function searchFlightsWithFallback(
   origin: string,
   destination: string,
@@ -390,41 +397,45 @@ async function searchFlightsWithFallback(
   userIp?: string,
   cabinClass = 'economy',
   reuseSeconds = SEARCH_REUSE_SECONDS
-): Promise<{ flights: import('../serpapi/flight-search').FlightResult[]; pricePoints: PricePoint[]; dataSource: 'tequila' | 'serpapi' | 'amadeus' | 'aviasales' }> {
-  const tequila = await searchFlightsTequila(origin, destination, departureDate, returnDate);
-  if (tequila.flights.length > 0) {
-    console.log(`[search] ${origin}→${destination} ${departureDate}: tequila (${tequila.flights.length} results)`);
-    return { ...tequila, dataSource: 'tequila' };
+): Promise<ProviderReply & { dataSource: DataSource }> {
+  const providers: [DataSource, () => Promise<ProviderReply>][] = [
+    ['tequila', () => searchFlightsTequila(origin, destination, departureDate, returnDate, cabinClass)],
+    ['serpapi', () => searchFlights(origin, destination, departureDate, returnDate, cabinClass, reuseSeconds)],
+    ['amadeus', async () => ({
+      flights: mapAmadeusOffers(
+        await getFlightOffers(origin, destination, departureDate, returnDate, 1, cabinClass), departureDate, returnDate
+      ),
+      pricePoints: [],
+    })],
+  ];
+  // Aviasales is only asked for economy fares, so it can't stand in for another cabin.
+  if (cabinClass === 'economy') {
+    providers.push(
+      ['aviasales', () => searchFlightsAviasalesRealtime(origin, destination, departureDate, returnDate, userIp)],
+      ['aviasales', () => searchFlightsAviasales(origin, destination, departureDate, returnDate)],
+    );
   }
-  const serp = await searchFlights(origin, destination, departureDate, returnDate, cabinClass, reuseSeconds);
-  if (serp.flights.length > 0) {
-    console.log(`[search] ${origin}→${destination} ${departureDate}: serpapi (${serp.flights.length} results)`);
-    return { ...serp, dataSource: 'serpapi' };
+
+  let failed = false;
+  for (const [dataSource, search] of providers) {
+    const reply = await search().catch((err): ProviderReply => {
+      console.error(`[${dataSource}]`, err);
+      return { flights: [], pricePoints: [], failed: true };
+    });
+    if (reply.flights.length > 0) {
+      console.log(`[search] ${origin}→${destination} ${departureDate}: ${dataSource} (${reply.flights.length} results)`);
+      return { ...reply, failed: false, dataSource };
+    }
+    failed ||= reply.failed ?? false;
   }
-  const amadeusOffers = await getFlightOffers(origin, destination, departureDate, returnDate);
-  const amadeusFlights = mapAmadeusOffers(amadeusOffers, departureDate, returnDate);
-  if (amadeusFlights.length > 0) {
-    console.log(`[search] ${origin}→${destination} ${departureDate}: amadeus (${amadeusFlights.length} results)`);
-    return { flights: amadeusFlights, pricePoints: [], dataSource: 'amadeus' };
-  }
-  const aviasales = await searchFlightsAviasalesRealtime(origin, destination, departureDate, returnDate, userIp);
-  if (aviasales.flights.length > 0) {
-    console.log(`[search] ${origin}→${destination} ${departureDate}: aviasales-realtime (${aviasales.flights.length} results)`);
-    return { ...aviasales, dataSource: 'aviasales' };
-  }
-  const cached = await searchFlightsAviasales(origin, destination, departureDate, returnDate);
-  if (cached.flights.length > 0) {
-    console.log(`[search] ${origin}→${destination} ${departureDate}: aviasales-cached (${cached.flights.length} results)`);
-  } else {
-    console.warn(`[search] ${origin}→${destination} ${departureDate}: all APIs returned 0 results`);
-  }
-  return { ...cached, dataSource: 'aviasales' };
+  console.warn(`[search] ${origin}→${destination} ${departureDate}: no flights${failed ? ', and a provider failed' : ''}`);
+  return { flights: [], pricePoints: [], failed, dataSource: 'serpapi' };
 }
 
 function buildResult(
   origin: string,
   destCode: string,
-  flight: { price: number; airline: string; airlineCode: string; stops: number; layovers?: string[]; layoverDurations?: number[]; duration: string; departureDate: string; departureHour?: number; arrivalHour?: number; returnDepartureHour?: number; returnArrivalHour?: number; returnDate?: string; bookingUrl?: string; bookingToken?: string },
+  flight: FlightResult,
   pricePoints: PricePoint[],
   dataSource: string = 'serpapi'
 ): SearchResult {
@@ -433,28 +444,14 @@ function buildResult(
   const { rating, percent } = dealRating(flight.price, historicalLow);
 
   return {
+    ...flight,
     id: `${origin}-${destCode}-${flight.departureDate}`,
     origin,
     destination: destCode,
     destinationName: [info.city, info.country].filter(Boolean).join(', '),
     destinationCity: info.city,
     destinationCountry: info.country,
-    departureDate: flight.departureDate,
-    departureHour: flight.departureHour,
-    arrivalHour: flight.arrivalHour,
-    returnDepartureHour: flight.returnDepartureHour,
-    returnArrivalHour: flight.returnArrivalHour,
-    returnDate: flight.returnDate,
-    price: flight.price,
     currency: 'USD',
-    airline: flight.airline,
-    airlineCode: flight.airlineCode,
-    stops: flight.stops,
-    layovers: flight.layovers,
-    layoverDurations: flight.layoverDurations,
-    duration: flight.duration,
-    bookingUrl: flight.bookingUrl,
-    bookingToken: flight.bookingToken,
     historicalLow,
     avg12m,
     dealRating: rating,
@@ -464,15 +461,37 @@ function buildResult(
   };
 }
 
+/** Vercel stops a search at 60 seconds. Finishing first means the visitor keeps what was found. */
+const SEARCH_DEADLINE_MS = 50_000;
+
+/** Waits for all the work, or for the deadline. Resolves to whether everything finished. */
+async function finishedInTime(work: Promise<unknown>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), SEARCH_DEADLINE_MS);
+  });
+  try {
+    return await Promise.race([work.then(() => true), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
+
+/** How many of the planned lookups got an answer, even if the answer was "no flights". */
+export interface SearchCoverage {
+  checked: number;
+  planned: number;
+}
 
 export async function orchestrateSearch(
   params: SearchParams,
   userIp?: string,
   onBatch?: (results: SearchResult[]) => void,
-  options: { alertDay?: number } = {}
+  options: { alertDay?: number; onCoverage?: (coverage: SearchCoverage) => void } = {}
 ): Promise<SearchResult[]> {
   const { origin, destination, flexibility, customDateStart, customDateEnd, tripDays = 7, cabinClass = 'economy', travelers = 1, maxBudget, tripType = 'roundtrip' } = params;
   const isOneWay = tripType === 'oneway';
@@ -511,62 +530,41 @@ export async function orchestrateSearch(
   }
   if (!searchDates.length) return [];
 
-  if (isMultiDest) {
-    // Region/multi-destination: scan the chosen dates for each destination, push cheapest
-    // per search. mergeAndDeduplicateResults keeps one per destination+month for date variety.
-    // Cap at 6 destinations — airports are ordered by country diversity so first 6 span different cities.
-    const targets = destinationCodes.slice(0, 6);
+  // Region/multi-destination: airports are ordered by country diversity, so the first 6 span
+  // different cities. Results show the cheapest flight per destination and month.
+  const targets = destinationCodes.slice(0, isMultiDest ? 6 : 1);
+  const withinBudget = (r: SearchResult) => !maxBudget || maxBudget <= 0 || r.price <= maxBudget;
+  let checked = 0;
+  let finished = false;
 
-    await Promise.all(
-      targets.map(async (destCode) => {
-        const combinedPricePoints: PricePoint[] = [];
+  const work = Promise.all(
+    targets.map(async (destCode) => {
+      const combinedPricePoints: PricePoint[] = [];
+      let lowest = Infinity;
 
-        await Promise.all(
-          searchDates.map((dep) =>
-            searchFlightsWithFallback(origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass, reuseSeconds)
-              .then(({ flights, pricePoints, dataSource }) => {
-                const best = flights[0];
-                if (!best) return;
-                const result = buildResult(origin, destCode, best, pricePoints, dataSource);
-                allResults.push(result);
-                onBatch?.([result]);
-                combinedPricePoints.push(...pricePoints);
-              })
-          )
-        );
+      await Promise.all(
+        searchDates.map(async (dep) => {
+          const { flights, pricePoints, dataSource, failed } = await searchFlightsWithFallback(
+            origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass, reuseSeconds
+          );
+          if (finished) return;
+          if (!failed) checked++;
+          const best = flights[0];
+          if (!best) return;
+          const result = buildResult(origin, destCode, best, pricePoints, dataSource);
+          allResults.push(result);
+          if (withinBudget(result)) onBatch?.([result]);
+          combinedPricePoints.push(...pricePoints);
+          lowest = Math.min(lowest, best.price);
+        })
+      );
 
-        if (combinedPricePoints.length > 0) {
-          const prices = combinedPricePoints.map((p) => p.price);
-          cachePriceData(origin, destCode, combinedPricePoints, Math.min(...prices));
-        }
-      })
-    );
-  } else {
-    // Single destination: one result per scanned date, reduced to the cheapest per month on return.
-    const destCode = destinationCodes[0];
+      if (lowest < Infinity) cachePriceData(origin, destCode, combinedPricePoints, lowest);
+    })
+  );
+  await finishedInTime(work);
+  finished = true;
+  options.onCoverage?.({ checked, planned: targets.length * searchDates.length });
 
-    await Promise.all(
-      searchDates.map((dep) =>
-        searchFlightsWithFallback(origin, destCode, dep, isOneWay ? undefined : addDays(dep, tripDays), userIp, cabinClass, reuseSeconds)
-          .then(({ flights, pricePoints, dataSource }) => {
-            const best = flights[0];
-            if (!best) return;
-            const result = buildResult(origin, destCode, best, pricePoints, dataSource);
-            allResults.push(result);
-            onBatch?.([result]);
-            cachePriceData(origin, destCode, pricePoints, best.price);
-          })
-      )
-    );
-  }
-
-  const merged = mergeAndDeduplicateResults(allResults);
-
-  if (merged.length === 0) return [];
-
-  if (maxBudget && maxBudget > 0) {
-    return merged.filter((r) => r.price <= maxBudget);
-  }
-
-  return merged;
+  return mergeAndDeduplicateResults(allResults.filter(withinBudget));
 }

@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SearchResult } from '@/types/search';
 import { getBookingLink } from '@/lib/booking/booking-link';
+import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { formatPrice } from '@/lib/utils/format-price';
 import { DealBadge } from './DealBadge';
 import { FlightLegs } from './FlightLegs';
@@ -20,6 +21,8 @@ export interface FlightResultProps {
 export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip' }: FlightResultProps) {
   const [showHistory, setShowHistory] = useState(false);
   const historyId = useId();
+  const returnState = useReturnLeg(result, cabinClass);
+  const { price, returnLeg } = returnState;
   const link = getBookingLink(result, cabinClass, travelers);
   const city = result.destinationCity || result.destination;
 
@@ -32,9 +35,9 @@ export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip
               <span className="font-semibold text-slate-900">{city}</span>
               {result.destinationCountry && `, ${result.destinationCountry}`}
             </h3>
-            <SaveFlightButton result={result} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
+            <SaveFlightButton result={{ ...result, price, returnLeg }} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
           </div>
-          <FlightLegs result={result} oneWay={tripType === 'oneway'} />
+          <FlightLegs result={result} returnState={returnState} oneWay={tripType === 'oneway'} />
           {result.priceHistory.length > 1 && (
             <button
               type="button"
@@ -52,7 +55,7 @@ export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip
         <div className="flex sm:flex-col items-center sm:items-stretch justify-between sm:justify-center gap-3 sm:w-48 p-4 sm:p-5 border-t sm:border-t-0 sm:border-l border-slate-200">
           <div>
             <DealBadge rating={result.dealRating} percent={result.dealPercent} />
-            <p className="mt-1 text-2xl leading-8 font-bold text-slate-900 tabular-nums">{formatPrice(result.price, result.currency)}</p>
+            <p className="mt-1 text-2xl leading-8 font-bold text-slate-900 tabular-nums">{formatPrice(price, result.currency)}</p>
             <p className="text-[13px] leading-5 text-slate-600">per person</p>
           </div>
           <div className="sm:text-center">
@@ -60,7 +63,7 @@ export function FlightRow({ result, cabinClass, travelers, tripType = 'roundtrip
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`View deal to ${city} for ${formatPrice(result.price, result.currency)} on ${link.siteName}`}
+              aria-label={`View deal to ${city} for ${formatPrice(price, result.currency)} on ${link.siteName}`}
               className="btn btn-primary sm:w-full"
             >
               View deal
