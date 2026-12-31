@@ -15,6 +15,23 @@ export interface PriceAlert {
   created_at?: string;
   last_alerted_at?: string | null;
   is_active?: boolean;
+  // Added by migration 0002, so absent until it has been run
+  last_alerted_price?: number | null;
+  last_checked_at?: string | null;
+  last_seen_price?: number | null;
+  check_count?: number;
+}
+
+/** True when the database does not have migration 0002's columns yet. */
+function isMissingColumn(error: { code?: string }): boolean {
+  return error.code === '42703' || error.code === 'PGRST204';
+}
+
+/** Confirms that an account exists and uses this email, so nobody can add alerts for someone else. */
+export async function accountHasEmail(userId: string, email: string): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin().auth.admin.getUserById(userId);
+  if (error || !data.user?.email) return false;
+  return data.user.email.toLowerCase() === email.trim().toLowerCase();
 }
 
 export async function saveAlert(alert: Omit<PriceAlert, 'id' | 'created_at' | 'last_alerted_at' | 'is_active'>) {
@@ -51,11 +68,53 @@ export async function getActiveAlerts(): Promise<PriceAlert[]> {
   return (data ?? []) as PriceAlert[];
 }
 
-export async function markAlerted(id: string) {
+/**
+ * Marks an alert as checked, and returns false if another run got to it first today.
+ * This stops two deployments with the same daily job from paying for the same lookups.
+ */
+export async function claimCheck(alert: PriceAlert, now = new Date()): Promise<boolean> {
+  const cutoff = new Date(now.getTime() - 20 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await getSupabaseAdmin()
+    .from('price_alerts')
+    .update({ last_checked_at: now.toISOString(), check_count: (alert.check_count ?? 0) + 1 })
+    .eq('id', alert.id!)
+    .or(`last_checked_at.is.null,last_checked_at.lt.${cutoff}`)
+    .select('id');
+
+  if (error) {
+    if (isMissingColumn(error)) return true;
+    throw error;
+  }
+  return (data ?? []).length > 0;
+}
+
+export async function recordSeenPrice(id: string, price: number) {
+  const { error } = await getSupabaseAdmin()
+    .from('price_alerts')
+    .update({ last_seen_price: price })
+    .eq('id', id);
+
+  if (error && !isMissingColumn(error)) throw error;
+}
+
+export async function markAlerted(id: string, price: number) {
   const supabase = getSupabaseAdmin();
+  const last_alerted_at = new Date().toISOString();
   const { error } = await supabase
     .from('price_alerts')
-    .update({ last_alerted_at: new Date().toISOString() })
+    .update({ last_alerted_at, last_alerted_price: price })
+    .eq('id', id);
+
+  if (!error) return;
+  if (!isMissingColumn(error)) throw error;
+  const retry = await supabase.from('price_alerts').update({ last_alerted_at }).eq('id', id);
+  if (retry.error) throw retry.error;
+}
+
+export async function pauseAlert(id: string) {
+  const { error } = await getSupabaseAdmin()
+    .from('price_alerts')
+    .update({ is_active: false })
     .eq('id', id);
 
   if (error) throw error;

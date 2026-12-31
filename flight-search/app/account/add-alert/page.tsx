@@ -24,11 +24,11 @@ function AddAlertContent() {
   const [origin, setOrigin] = useState(searchParams.get('origin') || '');
   const [originName, setOriginName] = useState(searchParams.get('originName') || '');
   const [destination, setDestination] = useState(searchParams.get('destination') || '');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [flexibility, setFlexibility] = useState<Flexibility>('anytime');
-  const [customDateStart, setCustomDateStart] = useState('');
-  const [customDateEnd, setCustomDateEnd] = useState('');
-  const [tripDays, setTripDays] = useState<number>(7);
+  const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
+  const [flexibility, setFlexibility] = useState<Flexibility>((searchParams.get('flexibility') as Flexibility) || 'anytime');
+  const [customDateStart, setCustomDateStart] = useState(searchParams.get('customDateStart') || '');
+  const [customDateEnd, setCustomDateEnd] = useState(searchParams.get('customDateEnd') || '');
+  const [tripDays, setTripDays] = useState<number>(Number(searchParams.get('tripDays')) || 7);
   const [status, setStatus] = useState<Status>('idle');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -92,7 +92,7 @@ function AddAlertContent() {
           <div className="mb-6">
             <h1 className="text-2xl md:text-3xl font-bold text-navy tracking-tight mb-1.5">Add a price alert</h1>
             <p className="text-[15px] text-slate-600">
-              We&apos;ll email you when prices drop below your target.
+              We&apos;ll email you when the price drops below your target, or when a fare is 30% or more below average.
             </p>
           </div>
 

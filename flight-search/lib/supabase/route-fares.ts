@@ -16,6 +16,7 @@ export interface FoundFare {
   seenAt?: string;
 }
 
+const SAVE_TIMEOUT_MS = 3000;
 const PAGE_SIZE = 1000; // Supabase returns at most 1,000 rows per request
 
 function isConfigured(): boolean {
@@ -74,7 +75,9 @@ export async function saveRouteFares(fares: FoundFare[], tripDays: number): Prom
   try {
     const { error } = await getSupabaseAdmin()
       .from('route_fares')
-      .upsert([...rows.values()], { onConflict: 'origin,destination,departure_date,return_date' });
+      .upsert([...rows.values()], { onConflict: 'origin,destination,departure_date,return_date' })
+      // A search waits for this near its own time limit, so a slow database must not hold it up.
+      .abortSignal(AbortSignal.timeout(SAVE_TIMEOUT_MS));
     if (error) console.error('[route-fares] save failed:', error.message);
   } catch (err) {
     console.error('[route-fares] save failed:', err);

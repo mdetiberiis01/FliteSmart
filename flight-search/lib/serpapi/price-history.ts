@@ -29,7 +29,7 @@ export async function getPriceHistory(
     const pricePoints: PricePoint[] = [];
     if (insights?.price_history) {
       for (const [timestamp, price] of insights.price_history) {
-        const date = new Date(timestamp);
+        const date = new Date(timestamp * 1000);
         const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
         pricePoints.push({ month, price });
       }

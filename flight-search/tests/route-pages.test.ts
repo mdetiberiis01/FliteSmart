@@ -4,10 +4,10 @@ import { AIRPORT_INFO } from '@/lib/geo/airport-lookup';
 import { distanceMiles, parseRouteSlug, routeForAirports } from '@/lib/routes/cities';
 import { cheapestByMonth, RouteFare, summarizeCityRoutes } from '@/lib/routes/summarize';
 import { isCrawler } from '@/lib/crawlers';
-import { proxy } from '@/proxy';
+import { config, proxy } from '@/proxy';
 
 const upsert = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/supabase/client', () => ({ getSupabaseAdmin: () => ({ from: () => ({ upsert }) }) }));
+vi.mock('@/lib/supabase/client', () => ({ getSupabaseAdmin: () => ({ from: () => ({ upsert: (...args: unknown[]) => ({ abortSignal: () => upsert(...args) }) }) }) }));
 
 describe('route addresses', () => {
   it('groups a city\'s airports into one page', () => {
@@ -100,6 +100,10 @@ describe('crawlers', () => {
     expect(ask('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')).toBe(403);
     expect(ask('Mozilla/5.0 AppleWebKit/537.36 (compatible; GPTBot/1.2)')).toBe(403);
     expect(ask('Mozilla/5.0 (compatible; bingbot/2.0)')).toBe(403);
+  });
+
+  it('are kept out of every route that starts a paid search', () => {
+    expect(config.matcher).toEqual(['/api/search/:path*', '/api/trending-flights', '/api/price-history']);
   });
 
   it('does not block people', () => {

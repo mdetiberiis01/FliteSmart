@@ -1,6 +1,6 @@
 export interface SerpApiPriceInsights {
   lowest_price: number;
-  price_history: Array<[number, number]>; // [timestamp_ms, price]
+  price_history: Array<[number, number]>; // [unix_seconds, price]
   typical_range_low?: number;
   typical_range_high?: number;
 }
