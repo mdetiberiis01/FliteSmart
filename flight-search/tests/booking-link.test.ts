@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SearchResult } from '@/types/search';
 import { NextRequest } from 'next/server';
 import { aviasalesSearchUrl } from '@/lib/booking/aviasales-url';
-import { getBookingLink } from '@/lib/booking/booking-link';
+import { getBookingLinks } from '@/lib/booking/booking-link';
+import { googleFlightsUrl } from '@/lib/booking/google-flights-url';
 
 const NOW = new Date('2027-01-10T12:00:00Z');
-const GOOGLE = 'https://www.google.com/travel/flights?tfs=abc';
-const flight = { origin: 'JFK', destination: 'LHR', departureDate: '2027-03-12', returnDate: '2027-03-19', bookingUrl: GOOGLE };
+const flight = { origin: 'JFK', destination: 'LHR', departureDate: '2027-03-12', returnDate: '2027-03-19' };
 
 beforeEach(() => {
   vi.resetModules();
@@ -45,23 +45,74 @@ describe('aviasalesSearchUrl', () => {
   });
 });
 
-describe('getBookingLink', () => {
-  it('opens Google Flights until a partner is set up', () => {
-    expect(getBookingLink(flight)).toEqual({ url: GOOGLE, siteName: 'Google Flights', isPartner: false });
+// Each link below was opened in a browser on 2026-12-31 and showed these Icelandair flights.
+describe('googleFlightsUrl', () => {
+  const trip = { origin: 'JFK', destination: 'LHR', departureDate: '2027-02-16', returnDate: '2027-02-23' };
+  const out = { segments: [
+    { from: 'JFK', to: 'KEF', date: '2027-02-16', airline: 'FI', number: '614' },
+    { from: 'KEF', to: 'LHR', date: '2027-02-17', airline: 'FI', number: '450' },
+  ] };
+  const back = { segments: [
+    { from: 'LHR', to: 'KEF', date: '2027-02-23', airline: 'FI', number: '451' },
+    { from: 'KEF', to: 'JFK', date: '2027-02-23', airline: 'FI', number: '615' },
+  ] };
+  const SETTINGS = '&hl=en&gl=us&curr=USD';
+  const OUT = 'CBwQAhpgEgoyMDI3LTAyLTE2Ih8KA0pGSxIKMjAyNy0wMi0xNhoDS0VGKgJGSTIDNjE0Ih8KA0tFRhIKMjAyNy0wMi0xNxoDTEhSKgJGSTIDNDUwagcIARIDSkZLcgcIARIDTEhS';
+  const SEARCH = 'https://www.google.com/travel/flights/search?tfs=CBwQAhoeEgoyMDI3LTAyLTE2agcIARIDSkZLcgcIARIDTEhSGh4SCjIwMjctMDItMjNqBwgBEgNMSFJyBwgBEgNKRktAAUgBcAGCAQsI____________AZgBAQ' + SETTINGS;
+
+  it('chooses the outbound flight and leaves the return open', () => {
+    expect(googleFlightsUrl(trip, out)).toBe(
+      `https://www.google.com/travel/flights/search?tfs=${OUT}Gh4SCjIwMjctMDItMjNqBwgBEgNMSFJyBwgBEgNKRktAAUgBcAGCAQsI____________AZgBAQ${SETTINGS}`
+    );
   });
 
-  it('goes through /api/book once a partner is set up', () => {
-    turnOnPartner();
-    expect(getBookingLink(flight, 'business', 2, 'home')).toEqual({
-      url: '/api/book?from=JFK&to=LHR&depart=2027-03-12&return=2027-03-19&cabin=business&adults=2&place=home',
-      siteName: 'Aviasales',
-      isPartner: true,
-    });
+  it('opens the booking options once both flights are known', () => {
+    expect(googleFlightsUrl(trip, out, back)).toBe(
+      `https://www.google.com/travel/flights/booking?tfs=${OUT}GmASCjIwMjctMDItMjMiHwoDTEhSEgoyMDI3LTAyLTIzGgNLRUYqAkZJMgM0NTEiHwoDS0VGEgoyMDI3LTAyLTIzGgNKRksqAkZJMgM2MTVqBwgBEgNMSFJyBwgBEgNKRktAAUgBcAGCAQsI____________AZgBAQ${SETTINGS}`
+    );
   });
 
-  it('keeps Google Flights for a search the partner link cannot express', () => {
+  it('opens the booking options of a one-way flight, for every traveler', () => {
+    expect(googleFlightsUrl({ ...trip, returnDate: undefined, travelers: 2 }, out)).toBe(
+      `https://www.google.com/travel/flights/booking?tfs=${OUT}QAFAAUgBcAGCAQsI____________AZgBAg${SETTINGS}`
+    );
+  });
+
+  it('opens the plain search when the flight is unknown or does not fit the trip', () => {
+    expect(googleFlightsUrl(trip)).toBe(SEARCH);
+    expect(googleFlightsUrl(trip, { segments: out.segments.slice(0, 1) })).toBe(SEARCH);
+    expect(googleFlightsUrl(trip, { segments: back.segments })).toBe(SEARCH);
+  });
+});
+
+describe('getBookingLinks', () => {
+  const segments = [{ from: 'JFK', to: 'LHR', date: '2027-03-12', airline: 'BA', number: '178' }];
+  const google = { url: googleFlightsUrl(flight, { segments }), siteName: 'Google Flights', isPartner: false };
+  const partner = {
+    url: '/api/book?from=JFK&to=LHR&depart=2027-03-12&return=2027-03-19&cabin=business&adults=2&place=saved',
+    siteName: 'Aviasales',
+    isPartner: true,
+  };
+
+  it('opens the flight on Google Flights, with nothing to compare until a partner is set up', () => {
+    expect(getBookingLinks({ ...flight, segments })).toEqual({ main: google, compare: null });
+  });
+
+  it('keeps opening the same flight once a partner is set up, and offers the partner to compare', () => {
     turnOnPartner();
-    expect(getBookingLink({ ...flight, departureDate: '2028-03-12', returnDate: undefined }).url).toBe(GOOGLE);
+    const links = getBookingLinks({ ...flight, segments }, 'business', 2, 'saved');
+    expect(links.main).toMatchObject({ siteName: 'Google Flights', isPartner: false });
+    expect(links.compare).toEqual(partner);
+  });
+
+  it('opens the partner for a price that came from the partner', () => {
+    turnOnPartner();
+    expect(getBookingLinks({ ...flight, dataSource: 'aviasales' }, 'business', 2, 'saved')).toEqual({ main: partner, compare: null });
+  });
+
+  it('has no partner link for a search the partner cannot express', () => {
+    turnOnPartner();
+    expect(getBookingLinks({ ...flight, departureDate: '2028-03-12', returnDate: undefined }).compare).toBeNull();
   });
 });
 
@@ -78,7 +129,7 @@ describe('GET /api/book', () => {
     const go = async () => (await GET(new NextRequest(`https://flitesmart.test${path}`))).headers.get('location');
     return { location: await go(), go, calls };
   }
-  const path = '/api/book?from=JFK&to=LHR&depart=2027-03-12&return=2027-03-19&cabin=economy&adults=1&place=home';
+  const path = '/api/book?from=JFK&to=LHR&depart=2027-03-12&return=2027-03-19&cabin=economy&adults=1&place=saved';
 
   it('sends the visitor to the link Travelpayouts made, and reuses it', async () => {
     turnOnPartner();
@@ -86,7 +137,7 @@ describe('GET /api/book', () => {
     expect(location).toBe(PARTNER_URL);
     expect(JSON.parse(calls.mock.calls[0][1].body as string)).toEqual({
       trs: 789, marker: 123456, shorten: false,
-      links: [{ url: 'https://www.aviasales.com/search/JFK1203LHR19031', sub_id: 'home' }],
+      links: [{ url: 'https://www.aviasales.com/search/JFK1203LHR19031', sub_id: 'saved' }],
     });
     expect(await go()).toBe(PARTNER_URL);
     expect(calls).toHaveBeenCalledTimes(1);
@@ -104,7 +155,7 @@ describe('GET /api/book', () => {
 
   it('opens Google Flights without calling Travelpayouts when no partner is set up', async () => {
     const { location, calls } = await open(path);
-    expect(location).toMatch(/^https:\/\/www\.google\.com\/flights/);
+    expect(location).toMatch(/^https:\/\/www\.google\.com\/travel\/flights/);
     expect(calls).not.toHaveBeenCalled();
   });
 
@@ -139,11 +190,12 @@ describe('price alert email', () => {
     expect(html).not.toContain('commission');
   });
 
-  it('uses a full site link and says we may earn a commission with a partner', async () => {
+  it('adds a full link to compare, and says we may earn a commission, with a partner', async () => {
     turnOnPartner();
     const html = await emailHtml();
     expect(html).toContain('href="https://flitesmart.test/api/book?from=JFK&#38;to=LHR');
-    expect(html).toContain('View on Aviasales');
+    expect(html).toContain('View on Google Flights');
+    expect(html).toContain('Compare on Aviasales');
     expect(html).toContain('We may earn a commission');
   });
 });

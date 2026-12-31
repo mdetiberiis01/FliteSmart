@@ -24,7 +24,7 @@ export function Footer() {
           </ul>
         </div>
         <p className="mt-6 text-[13px] leading-relaxed text-slate-500 max-w-3xl">
-          FliteSmart compares fares and links you to {hasBookingPartner() ? 'Aviasales or Google Flights' : 'Google Flights'} to book.{hasBookingPartner() && ' We may earn a commission from some links.'} Prices can change before you book, and FliteSmart is not affiliated with any airline. © {new Date().getFullYear()} FliteSmart
+          FliteSmart compares fares and links you to {hasBookingPartner() ? 'Google Flights or Aviasales' : 'Google Flights'} to book.{hasBookingPartner() && ' We may earn a commission if you book on Aviasales.'} Prices can change before you book, and FliteSmart is not affiliated with any airline. © {new Date().getFullYear()} FliteSmart
         </p>
       </div>
     </footer>

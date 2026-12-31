@@ -1,9 +1,9 @@
 'use client';
 
-import { getBookingLink } from '@/lib/booking/booking-link';
 import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { formatPrice } from '@/lib/utils/format-price';
 import { DealBadge } from './DealBadge';
+import { DealLinks } from './DealLinks';
 import { FlightLegs } from './FlightLegs';
 import type { FlightResultProps } from './FlightRow';
 import { PriceHistory } from './PriceHistory';
@@ -12,7 +12,7 @@ import { SaveFlightButton } from './SaveFlightButton';
 export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtrip' }: FlightResultProps) {
   const returnState = useReturnLeg(result, cabinClass);
   const { price, returnLeg } = returnState;
-  const link = getBookingLink(result, cabinClass, travelers);
+  const shown = { ...result, price, returnLeg };
   const city = result.destinationCity || result.destination;
 
   return (
@@ -27,7 +27,7 @@ export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtri
           <p className="text-2xl leading-8 font-bold text-slate-900 tabular-nums">{formatPrice(price, result.currency)}</p>
           <p className="text-[13px] text-slate-600">per person</p>
           <div className="-mr-2 mt-1">
-            <SaveFlightButton result={{ ...result, price, returnLeg }} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
+            <SaveFlightButton result={shown} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
           </div>
         </div>
       </div>
@@ -36,16 +36,7 @@ export function FlightCard({ result, cabinClass, travelers, tripType = 'roundtri
         <div className="px-5 py-4 border-t border-slate-200"><PriceHistory result={result} /></div>
       )}
       <div className="px-5 pb-5">
-        <a
-          href={link.url}
-          target="_blank"
-          rel={link.isPartner ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
-          aria-label={`View deal to ${city} for ${formatPrice(price, result.currency)} on ${link.siteName}`}
-          className="btn btn-primary w-full"
-        >
-          View deal
-        </a>
-        <p className="mt-1 text-center text-xs text-slate-600">{link.siteName}</p>
+        <DealLinks result={shown} cabinClass={cabinClass} travelers={travelers} />
       </div>
     </article>
   );

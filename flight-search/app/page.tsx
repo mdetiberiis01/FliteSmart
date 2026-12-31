@@ -8,7 +8,7 @@ import { Footer } from '@/components/ui/Footer';
 import { SearchForm } from '@/components/search/SearchForm';
 import { TrendingDestinations, TrendingDest } from '@/components/landing/TrendingDestinations';
 import { useSearchForm } from '@/hooks/useSearchForm';
-import { getBookingLink } from '@/lib/booking/booking-link';
+import { getBookingLinks } from '@/lib/booking/booking-link';
 import { useAuth } from '@/lib/auth-context';
 
 const REASONS = [
@@ -73,14 +73,14 @@ export default function Home() {
 
     // Go straight to this exact fare
     if (dest.bookingUrl) {
-      const link = getBookingLink({
+      const { main } = getBookingLinks({
         origin,
         destination: dest.destinationCode ?? '',
         departureDate: dest.departureDate ?? '',
         returnDate: dest.returnDate,
-        bookingUrl: dest.bookingUrl,
-      }, 'economy', 1, 'home');
-      window.open(link.url, '_blank', 'noopener,noreferrer');
+        segments: dest.segments,
+      });
+      window.open(main.url, '_blank', 'noopener,noreferrer');
       return;
     }
 

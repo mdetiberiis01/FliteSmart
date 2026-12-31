@@ -41,6 +41,23 @@ describe('return flights', () => {
     });
   });
 
+  it('keep every flight number, or none if one is missing', async () => {
+    const leg = (flight_number: string, from: string, to: string, time: string) =>
+      ({ airline: 'Icelandair', flight_number, departure_airport: { id: from, time }, arrival_airport: { id: to, time } });
+    const first = leg('FI 614', 'JFK', 'KEF', '2027-03-02 19:25');
+    serve(() => json({ best_flights: [
+      itinerary({ flights: [first, leg('FI 450', 'KEF', 'LHR', '2027-03-03 07:35')] }),
+      itinerary({ price: 900, flights: [first, leg('', 'KEF', 'LHR', '2027-03-03 07:35')] }),
+    ] }));
+    const { searchFlights } = await import('@/lib/serpapi/flight-search');
+    const { flights } = await searchFlights('JFK', 'LHR', '2027-03-02', '2027-03-09');
+    expect(flights[0].segments).toEqual([
+      { from: 'JFK', to: 'KEF', date: '2027-03-02', airline: 'FI', number: '614' },
+      { from: 'KEF', to: 'LHR', date: '2027-03-03', airline: 'FI', number: '450' },
+    ]);
+    expect(flights[1].segments).toBeUndefined();
+  });
+
   it('report the return date that was priced when a nearby date is used', async () => {
     serve((url) => json(url.searchParams.get('outbound_date') === '2027-03-04' ? { best_flights: [itinerary()] } : {}));
     const { searchFlights } = await import('@/lib/serpapi/flight-search');

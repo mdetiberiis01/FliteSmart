@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { hasBookingPartner } from '@/lib/booking/booking-link';
+import type { FlightSegment } from '@/types/search';
 
 function formatDateRange(departure?: string, returnDate?: string): string | null {
   if (!departure) return null;
@@ -19,6 +19,7 @@ export interface TrendingDest {
   photo: string;
   tag?: string;
   bookingUrl?: string;
+  segments?: FlightSegment[];
   departureDate?: string;
   returnDate?: string;
 }
@@ -63,7 +64,7 @@ export function TrendingDestinations({ onSelect, origin, originName }: Props) {
         {live ? `Low fares from ${originName || origin}` : 'Popular destinations'}
       </h2>
       <p className="mt-1 mb-5 text-[15px] text-slate-600">
-        {live ? 'Round trips for one week. Prices were checked in the last few days and can change.' + (hasBookingPartner() ? ' We may earn a commission if you book.' : '') : 'Pick a city to see its cheapest dates.'}
+        {live ? 'Round trips for one week. Prices were checked in the last few days and can change.' : 'Pick a city to see its cheapest dates.'}
       </p>
       <ul className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-6 md:gap-x-6" aria-busy={loading}>
         {destinations.map((dest) => (

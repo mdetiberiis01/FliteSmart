@@ -37,7 +37,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Booking links and commission
 
-Booking links open Google Flights, which pays nothing, until these three settings are present. With all three, links open the same search on Aviasales through Travelpayouts and bookings earn commission.
+View deal opens the exact flight we show on Google Flights, where the price came from. That pays nothing. With these three settings present, a second link, Compare on Aviasales, opens the same route and dates there through Travelpayouts, and bookings made there earn commission.
 
 First add flitesmart.com as a project in Travelpayouts and check that the project is connected to the Aviasales program; join it if not. Without that, clicks still open Aviasales but none of them are paid, and the log says `trs is not subscribed for brand`.
 
@@ -47,6 +47,6 @@ First add flitesmart.com as a project in Travelpayouts and check that the projec
 | `TRAVELPAYOUTS_MARKER` | Your partner ID (a number) |
 | `TRAVELPAYOUTS_PROJECT_ID` | The ID shown beside the project in your project list |
 
-Pages read these at build time, so redeploy after changing them. To go back to Google Flights, remove any one of them and redeploy.
+Pages read these at build time, so redeploy after changing them. To hide the Aviasales links, remove any one of them and redeploy.
 
-`/api/book` turns each click into a tracked link. Travelpayouts reports show where the click came from as the SubID: `results`, `home`, `saved` or `alert_email`. If a log line says `untracked`, the visitor reached Aviasales but the click earns nothing; the line before it gives the reason.
+`/api/book` turns each click into a tracked link. Travelpayouts reports show where the click came from as the SubID: `results`, `saved` or `alert_email`. If a log line says `untracked`, the visitor reached Aviasales but the click earns nothing; the line before it gives the reason.

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { aviasalesSearchUrl, type FlightSearch } from '@/lib/booking/aviasales-url';
-import { googleFlightsUrl, hasBookingPartner, type BookingPlacement } from '@/lib/booking/booking-link';
+import { googleFlightsUrl } from '@/lib/booking/google-flights-url';
+import { hasBookingPartner, type BookingPlacement } from '@/lib/booking/booking-link';
 import { createPartnerLink } from '@/lib/booking/partner-link';
 
-const PLACEMENTS: BookingPlacement[] = ['results', 'home', 'saved', 'alert_email'];
+const PLACEMENTS: BookingPlacement[] = ['results', 'saved', 'alert_email'];
 
 /**
  * Sends a booking click to the partner. The destination is always built here from the
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
 
   const partnerLink = await createPartnerLink(partnerPage, place);
   console.log(`[book] ${place} ${search.origin}-${search.destination} ${partnerLink ? 'partner' : 'untracked'}`);
-  // Without a partner link the visitor still reaches the flight they picked.
+  // Without a partner link the visitor still reaches the search they asked for.
   return redirect(partnerLink ?? partnerPage);
 }
 

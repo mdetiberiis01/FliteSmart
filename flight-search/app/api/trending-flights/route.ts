@@ -3,6 +3,7 @@ import { searchFlights } from '@/lib/serpapi/flight-search';
 import { isMockMode } from '@/lib/search/orchestrator';
 import { FoundFare, saveRouteFares } from '@/lib/supabase/route-fares';
 import { TRENDING_REUSE_SECONDS } from '@/lib/search/search-budget';
+import type { FlightSegment } from '@/types/search';
 
 export interface TrendingFlight {
   city: string;
@@ -13,6 +14,7 @@ export interface TrendingFlight {
   photo: string;
   tag?: string;
   bookingUrl?: string;
+  segments?: FlightSegment[];
   departureDate?: string;
   returnDate?: string;
 }
@@ -101,6 +103,7 @@ export async function GET(request: NextRequest) {
         photo: dest.photo,
         tag: dest.tag,
         bookingUrl: best.bookingUrl,
+        segments: best.segments,
         departureDate: best.departureDate,
         returnDate: best.returnDate,
       } as TrendingFlight;

@@ -8,7 +8,7 @@ export type SavedDetails = Pick<
   SearchResult,
   | 'destinationCity' | 'destinationCountry' | 'currency' | 'airline' | 'airlineCode' | 'stops'
   | 'layovers' | 'layoverDurations' | 'duration' | 'departureTime' | 'arrivalTime' | 'arrivalDayOffset'
-  | 'departureHour' | 'arrivalHour' | 'returnLeg' | 'bookingUrl'
+  | 'departureHour' | 'arrivalHour' | 'returnLeg' | 'segments' | 'bookingUrl'
 >;
 
 export interface NewSavedFlight {
@@ -66,6 +66,7 @@ export function toSavedFlight(result: SearchResult, options: SaveOptions = {}): 
       departureHour: result.departureHour,
       arrivalHour: result.arrivalHour,
       returnLeg: returnDate ? result.returnLeg : undefined,
+      segments: result.segments,
       bookingUrl: result.bookingUrl,
     },
   };

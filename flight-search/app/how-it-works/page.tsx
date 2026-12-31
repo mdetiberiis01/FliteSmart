@@ -38,12 +38,12 @@ const SECTIONS = [
   },
   hasBookingPartner()
     ? {
-        title: 'Book on Another Site',
-        desc: 'Each result names the site it opens, usually Aviasales, with your route and dates filled in. Prices there can differ from ours. We may earn a commission if you book, and it never changes the order of your results.',
+        title: 'Book the Flight You Picked',
+        desc: 'View deal opens the same flight on the site named under it, usually Google Flights, with no booking fees from us. You can also compare the same dates on Aviasales, where flights and prices can differ. We may earn a commission if you book there, and it never changes the order of your results.',
       }
     : {
         title: 'Book Direct on Google Flights',
-        desc: 'Every result links directly to Google Flights for that exact route and date, with no booking fees from us. You compare here and book there.',
+        desc: 'Every result opens the same flight on Google Flights, with no booking fees from us. You compare here and book there.',
       },
   {
     title: 'Price Alerts',
