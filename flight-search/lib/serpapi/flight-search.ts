@@ -16,6 +16,7 @@ export interface FlightResult extends FlightLeg {
   departureToken?: string;
   bookingUrl?: string;
   bookingToken?: string;
+  seenAt?: string; // when Google Flights was checked; reused responses keep their original time
   origin?: string;
   destination?: string;
 }
@@ -148,6 +149,7 @@ export async function searchFlights(
         departureToken: it.departure_token,
         bookingUrl: data.search_metadata?.google_flights_url,
         bookingToken: it.booking_token,
+        seenAt: data.search_metadata?.created_at,
       }))
       .sort((a, b) => {
         // Prefer fewer stops; only break ties on price (with a $60/stop penalty)

@@ -22,6 +22,7 @@ import { AmadeusFlightOffer, AmadeusItinerary } from '@/types/amadeus';
 import { legTimes, parseLocalTime } from './clock';
 import { searchFlightsAviasales, searchFlightsAviasalesRealtime } from '../aviasales/flight-search';
 import { savePriceSnapshots, updatePriceSummary } from '../supabase/price-cache';
+import { FoundFare, saveRouteFares } from '../supabase/route-fares';
 import { dealRating } from '../utils/deal-rating';
 
 const MOCK_FLAG = path.join(process.cwd(), '.mock-mode');
@@ -514,6 +515,8 @@ export async function orchestrateSearch(
 
   const isMultiDest = !!resolveRegionAirports(destination) || destinationCodes.length > 1;
   const allResults: SearchResult[] = [];
+  // Every fare, because the best result is not always the cheapest: it counts a stop as $60.
+  const foundFares: FoundFare[] = [];
 
   // Single-dest: weekly scan, thinned to MAX_DATES_SINGLE for long windows. Results show one
   // card per month, so every month in the window still gets at least one date.
@@ -551,6 +554,7 @@ export async function orchestrateSearch(
           if (!failed) checked++;
           const best = flights[0];
           if (!best) return;
+          if (dataSource === 'serpapi') foundFares.push(...flights.map((f) => ({ ...f, origin, destination: destCode })));
           const result = buildResult(origin, destCode, best, pricePoints, dataSource);
           allResults.push(result);
           if (withinBudget(result)) onBatch?.([result]);
@@ -565,6 +569,11 @@ export async function orchestrateSearch(
   await finishedInTime(work);
   finished = true;
   options.onCoverage?.({ checked, planned: targets.length * searchDates.length });
+
+  // Public route pages show these fares, so that they never need a search of their own.
+  if (!isOneWay && cabinClass === 'economy') {
+    await saveRouteFares(foundFares, tripDays);
+  }
 
   return mergeAndDeduplicateResults(allResults.filter(withinBudget));
 }

@@ -32,7 +32,7 @@ export interface SerpApiFlightItinerary {
 }
 
 export interface SerpApiFlightsResponse {
-  search_metadata?: { google_flights_url?: string };
+  search_metadata?: { google_flights_url?: string; created_at?: string };
   best_flights?: SerpApiFlightItinerary[];
   other_flights?: SerpApiFlightItinerary[];
   price_insights?: SerpApiPriceInsights;

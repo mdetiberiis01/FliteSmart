@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { searchFlights } from '@/lib/serpapi/flight-search';
 import { isMockMode } from '@/lib/search/orchestrator';
+import { FoundFare, saveRouteFares } from '@/lib/supabase/route-fares';
 import { TRENDING_REUSE_SECONDS } from '@/lib/search/search-budget';
 
 export interface TrendingFlight {
@@ -80,6 +81,7 @@ export async function GET(request: NextRequest) {
   const blockMs = TRENDING_REUSE_SECONDS * 1000;
   const blockStart = new Date(Math.floor(Date.now() / blockMs) * blockMs);
 
+  const found: FoundFare[] = [];
   const settled = await Promise.allSettled(
     POPULAR_DESTINATIONS.map(async (dest) => {
       const dep = addDays(blockStart, (DEST_WEEKS_OUT[dest.iata] ?? 6) * 7);
@@ -88,6 +90,7 @@ export async function GET(request: NextRequest) {
       const best = flights.filter((f) => f.price > 0).sort((a, b) => a.price - b.price)[0];
 
       if (!best) return null;
+      found.push({ ...best, origin, destination: dest.iata });
       return {
         city: dest.city,
         country: dest.country,
@@ -101,6 +104,8 @@ export async function GET(request: NextRequest) {
       } as TrendingFlight;
     })
   );
+
+  await saveRouteFares(found, 7);
 
   const destinations = settled
     .filter((r): r is PromiseFulfilledResult<TrendingFlight> => r.status === 'fulfilled' && r.value !== null)
