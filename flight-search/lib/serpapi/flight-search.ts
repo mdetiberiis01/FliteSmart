@@ -1,33 +1,30 @@
-import { SerpApiFlightsResponse } from '@/types/serpapi';
-import { PricePoint } from '@/types/search';
+import { SerpApiFlightItinerary, SerpApiFlightsResponse } from '@/types/serpapi';
+import { FlightLeg, PricePoint } from '@/types/search';
 import { SEARCH_REUSE_SECONDS } from '../search/search-budget';
+import { legTimes, minutesToIsoDuration, parseLocalTime } from '../search/clock';
+import { providerFetch, ProviderHttpError } from '../search/provider-fetch';
 
 const SERPAPI_KEY = process.env.SERPAPI_KEY || '';
 
-export interface FlightResult {
+export interface FlightResult extends FlightLeg {
   price: number;
-  airline: string;
-  airlineCode: string;
-  stops: number;
-  layovers?: string[]; // IATA codes of intermediate airports
-  layoverDurations?: number[]; // connection time in minutes for each layover
-  duration: string; // ISO 8601, e.g. "PT7H30M"
   departureDate: string;
-  departureHour?: number;
-  arrivalHour?: number;
-  returnDepartureHour?: number;
-  returnArrivalHour?: number;
   returnDate?: string;
+  /** Only set when the provider told us which flight comes back. Never estimated. */
+  returnLeg?: FlightLeg;
+  /** Lets us look up the return flights for this outbound flight, for one paid search. */
+  departureToken?: string;
   bookingUrl?: string;
   bookingToken?: string;
   origin?: string;
   destination?: string;
 }
 
-function minutesToIsoDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m > 0 ? `PT${h}H${m}M` : `PT${h}H`;
+/** `failed` separates "could not check" from "checked, and there are no flights". */
+export interface ProviderReply {
+  flights: FlightResult[];
+  pricePoints: PricePoint[];
+  failed?: boolean;
 }
 
 // Maps our cabin class names to SerpAPI travel_class values
@@ -44,41 +41,66 @@ function shiftDate(date: string, days: number): string {
   return d.toISOString().split('T')[0];
 }
 
-async function fetchOnce(
-  origin: string, destination: string,
-  departureDate: string, returnDate: string | undefined,
-  cabinClass: string,
-  reuseSeconds: number
-): Promise<{ failed: boolean; data: SerpApiFlightsResponse | null }> {
+interface Lookup {
+  origin: string;
+  destination: string;
+  departureDate: string;
+  returnDate?: string;
+  cabinClass: string;
+  departureToken?: string;
+}
+
+/** One paid search, unless the same lookup was made recently. Throws if SerpApi can't answer. */
+async function fetchFlights(lookup: Lookup, reuseSeconds: number): Promise<SerpApiFlightsResponse> {
   const url = new URL('https://serpapi.com/search');
   url.searchParams.set('engine', 'google_flights');
-  url.searchParams.set('departure_id', origin);
-  url.searchParams.set('arrival_id', destination);
-  url.searchParams.set('outbound_date', departureDate);
-  if (returnDate) {
+  url.searchParams.set('departure_id', lookup.origin);
+  url.searchParams.set('arrival_id', lookup.destination);
+  url.searchParams.set('outbound_date', lookup.departureDate);
+  if (lookup.returnDate) {
     url.searchParams.set('type', '1');
-    url.searchParams.set('return_date', returnDate);
+    url.searchParams.set('return_date', lookup.returnDate);
   } else {
     url.searchParams.set('type', '2');
   }
-  url.searchParams.set('travel_class', SERPAPI_CABIN[cabinClass] ?? '1');
+  url.searchParams.set('travel_class', SERPAPI_CABIN[lookup.cabinClass] ?? '1');
   url.searchParams.set('currency', 'USD');
   url.searchParams.set('hl', 'en');
   url.searchParams.set('gl', 'us');
+  if (lookup.departureToken) url.searchParams.set('departure_token', lookup.departureToken);
   url.searchParams.set('api_key', SERPAPI_KEY);
 
   // Successful responses are shared between requests, so repeating a search is free.
-  const response = await fetch(url.toString(), { next: { revalidate: reuseSeconds } });
-  if (!response.ok) {
-    console.error('[serpapi]', response.status, await response.text().catch(() => ''));
-    return { failed: true, data: null };
-  }
+  const request = () => providerFetch('serpapi', url.toString(), { next: { revalidate: reuseSeconds } });
+  const response = await request().catch((err) => {
+    // SerpApi does not charge for its own errors, so one more try is free. A bad key, an
+    // empty balance or a timeout would only fail again or cost twice.
+    if (err instanceof ProviderHttpError && err.status >= 500) return request();
+    throw err;
+  });
   const data: SerpApiFlightsResponse = await response.json();
-  if (data.error) {
-    console.error('[serpapi] error:', data.error);
-    return { failed: false, data: null };
-  }
-  return { failed: false, data };
+  if (data.error) console.error('[serpapi] error:', data.error);
+  return data;
+}
+
+function itinerariesOf(data: SerpApiFlightsResponse): SerpApiFlightItinerary[] {
+  return [...(data.best_flights ?? []), ...(data.other_flights ?? [])].filter((it) => (it.price ?? 0) > 0);
+}
+
+function toLeg(it: SerpApiFlightItinerary): FlightLeg {
+  const first = it.flights?.[0];
+  const last = it.flights?.[it.flights.length - 1];
+  const layovers = it.layovers?.map((l) => l.id).filter(Boolean);
+  const layoverDurations = it.layovers?.map((l) => l.duration).filter((d) => typeof d === 'number');
+  return {
+    airline: first?.airline ?? '',
+    airlineCode: first?.flight_number?.split(' ')[0] ?? '',
+    stops: Math.max(0, (it.flights?.length ?? 1) - 1),
+    layovers: layovers?.length ? layovers : undefined,
+    layoverDurations: layoverDurations?.length ? layoverDurations : undefined,
+    duration: minutesToIsoDuration(it.total_duration ?? 0),
+    ...legTimes(first?.departure_airport?.time, last?.arrival_airport?.time),
+  };
 }
 
 export async function searchFlights(
@@ -88,74 +110,37 @@ export async function searchFlights(
   returnDate?: string,
   cabinClass = 'economy',
   reuseSeconds = SEARCH_REUSE_SECONDS
-): Promise<{ flights: FlightResult[]; pricePoints: PricePoint[] }> {
+): Promise<ProviderReply> {
   if (!SERPAPI_KEY) {
     console.error('[serpapi] SERPAPI_KEY is not set — no live flight data will be returned');
-    return { flights: [], pricePoints: [] };
+    return { flights: [], pricePoints: [], failed: true };
   }
 
   try {
-    // If the exact date has no indexed flights, try once more two days later. A failed
-    // request (bad key, out of searches) would fail again, so it is not retried.
-    let data: SerpApiFlightsResponse | null = null;
+    // If the exact date has no indexed flights, try once more two days later.
+    let data: SerpApiFlightsResponse = {};
+    let searchedReturn = returnDate;
+    let searchedDeparture = departureDate;
     for (const offset of [0, 2]) {
-      const dep = shiftDate(departureDate, offset);
-      const ret = returnDate ? shiftDate(returnDate, offset) : undefined;
-      const attempt = await fetchOnce(origin, destination, dep, ret, cabinClass, reuseSeconds);
-      data = attempt.data;
-      if (attempt.failed) break;
-      const count = (data?.best_flights?.length ?? 0) + (data?.other_flights?.length ?? 0);
-      if (count > 0) break;
+      searchedDeparture = shiftDate(departureDate, offset);
+      searchedReturn = returnDate ? shiftDate(returnDate, offset) : undefined;
+      data = await fetchFlights(
+        { origin, destination, departureDate: searchedDeparture, returnDate: searchedReturn, cabinClass },
+        reuseSeconds
+      );
+      if (itinerariesOf(data).length > 0) break;
     }
-    if (!data) return { flights: [], pricePoints: [] };
 
-    const itineraries = [...(data.best_flights ?? []), ...(data.other_flights ?? [])];
-    const googleFlightsUrl = data.search_metadata?.google_flights_url;
-
-    const flights: FlightResult[] = itineraries
-      .filter((it) => (it.price ?? 0) > 0)
-      .map((it) => {
-        const firstLeg = it.flights?.[0];
-        const lastLeg = it.flights?.[it.flights.length - 1];
-        const flightNum = firstLeg?.flight_number ?? '';
-        const airlineCode = flightNum.split(' ')[0] ?? '';
-        const layoverCodes = it.layovers
-          ?.map((l) => l.id)
-          .filter((id): id is string => Boolean(id));
-        const layoverDurations = it.layovers
-          ?.map((l) => l.duration)
-          .filter((d): d is number => typeof d === 'number');
-        const arrivalHour = lastLeg?.arrival_airport?.time
-          ? parseInt(lastLeg.arrival_airport.time.split(' ')[1]?.split(':')[0] ?? '0', 10)
-          : undefined;
-        const durationHours = Math.round((it.total_duration ?? 0) / 60);
-        const returnDepartureHour = returnDate && arrivalHour !== undefined
-          ? (arrivalHour + 2) % 24
-          : undefined;
-        const returnArrivalHour = returnDepartureHour !== undefined
-          ? (returnDepartureHour + durationHours) % 24
-          : undefined;
-
-        return {
-          price: it.price,
-          airline: firstLeg?.airline ?? '',
-          airlineCode,
-          stops: Math.max(0, (it.flights?.length ?? 1) - 1),
-          layovers: layoverCodes && layoverCodes.length > 0 ? layoverCodes : undefined,
-          layoverDurations: layoverDurations && layoverDurations.length > 0 ? layoverDurations : undefined,
-          duration: minutesToIsoDuration(it.total_duration ?? 0),
-          departureDate: firstLeg?.departure_airport?.time?.split(' ')[0] ?? departureDate,
-          departureHour: firstLeg?.departure_airport?.time
-            ? parseInt(firstLeg.departure_airport.time.split(' ')[1]?.split(':')[0] ?? '0', 10)
-            : undefined,
-          arrivalHour,
-          returnDate,
-          returnDepartureHour,
-          returnArrivalHour,
-          bookingUrl: googleFlightsUrl,
-          bookingToken: it.booking_token,
-        };
-      })
+    const flights: FlightResult[] = itinerariesOf(data)
+      .map((it) => ({
+        ...toLeg(it),
+        price: it.price,
+        departureDate: parseLocalTime(it.flights?.[0]?.departure_airport?.time).date ?? searchedDeparture,
+        returnDate: searchedReturn,
+        departureToken: it.departure_token,
+        bookingUrl: data.search_metadata?.google_flights_url,
+        bookingToken: it.booking_token,
+      }))
       .sort((a, b) => {
         // Prefer fewer stops; only break ties on price (with a $60/stop penalty)
         const aEff = a.price + a.stops * 60;
@@ -163,18 +148,33 @@ export async function searchFlights(
         return aEff - bEff;
       });
 
-    const pricePoints: PricePoint[] = [];
-    if (data.price_insights?.price_history) {
-      for (const [ts, price] of data.price_insights.price_history) {
-        const d = new Date(ts);
-        const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        pricePoints.push({ month, price });
-      }
-    }
+    // Google's price history timestamps are in seconds.
+    const pricePoints: PricePoint[] = (data.price_insights?.price_history ?? []).map(([seconds, price]) => ({
+      month: new Date(seconds * 1000).toISOString().slice(0, 7),
+      price,
+    }));
 
     return { flights, pricePoints };
   } catch (err) {
     console.error('[serpapi]', err);
-    return { flights: [], pricePoints: [] };
+    return { flights: [], pricePoints: [], failed: true };
   }
+}
+
+/**
+ * The cheapest return flight for one outbound flight, with the full round-trip price.
+ * Costs one paid search. Returns null when Google offers no return flights; throws when
+ * SerpApi can't answer.
+ */
+export async function findReturnFlight(
+  lookup: Required<Lookup>
+): Promise<{ returnLeg: FlightLeg; price: number } | null> {
+  if (!SERPAPI_KEY) throw new Error('SERPAPI_KEY is not set');
+  const options = itinerariesOf(await fetchFlights(lookup, SEARCH_REUSE_SECONDS));
+  if (options.length === 0) return null;
+  const best = options.reduce((a, b) => {
+    if (a.price !== b.price) return b.price < a.price ? b : a;
+    return (b.total_duration ?? Infinity) < (a.total_duration ?? Infinity) ? b : a;
+  });
+  return { returnLeg: toLeg(best), price: best.price };
 }

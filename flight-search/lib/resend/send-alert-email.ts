@@ -115,8 +115,10 @@ function stopsLabel(stops: number, layovers?: string[]): string {
 }
 
 function buildFlightCard(result: SearchResult, originName: string, isReturn = false): string {
-  const depHour = isReturn ? result.returnDepartureHour : result.departureHour;
-  const arrHour = isReturn ? result.returnArrivalHour : result.arrivalHour;
+  // The return flight is often not known. Its row then shows the date and route only.
+  const leg = isReturn ? result.returnLeg : result;
+  const depHour = leg?.departureHour;
+  const arrHour = leg?.arrivalHour;
   const dateStr = isReturn ? result.returnDate : result.departureDate;
   const label   = isReturn ? 'Return' : 'Outbound';
 
@@ -163,8 +165,8 @@ function buildFlightCard(result: SearchResult, originName: string, isReturn = fa
               </td>
               <!-- Duration + stops (right-aligned, fixed width) -->
               <td style="vertical-align:top;text-align:right;padding-left:20px;white-space:nowrap;width:80px;">
-                <p style="margin:0;font-size:14px;font-weight:700;color:#0f172a;">${fmtDuration(result.duration)}</p>
-                <p style="margin:4px 0 0 0;font-size:12px;color:#94a3b8;">${stopsLabel(result.stops, result.layovers)}</p>
+                <p style="margin:0;font-size:14px;font-weight:700;color:#0f172a;">${leg ? fmtDuration(leg.duration) : ''}</p>
+                <p style="margin:4px 0 0 0;font-size:12px;color:#94a3b8;">${leg ? stopsLabel(leg.stops, leg.layovers) : ''}</p>
               </td>
             </tr>
           </table>

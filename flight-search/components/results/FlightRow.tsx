@@ -6,6 +6,8 @@ import { DealBadge } from './DealBadge';
 import { AirlineLogo } from './AirlineLogo';
 import { BaggageInfo } from './BaggageInfo';
 import { RouteBar } from './RouteBar';
+import { ReturnFlightButton } from './ReturnFlightButton';
+import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { motion } from 'framer-motion';
 
 interface Props {
@@ -36,6 +38,8 @@ const GOOGLE_CABIN: Record<string, string> = { economy: 'e', premium_economy: 'p
 
 export function FlightRow({ result, index, cabinClass = 'economy', travelers = 1, tripType = 'roundtrip' }: Props) {
   const isOneWay = tripType === 'oneway';
+  const returnState = useReturnLeg(result, cabinClass);
+  const { returnLeg, price } = returnState;
   function handleClick() {
     const origin = result.origin || '';
     const dest = result.destination || '';
@@ -72,9 +76,9 @@ export function FlightRow({ result, index, cabinClass = 'economy', travelers = 1
             {result.destinationCountry}
           </div>
           {/* Return time — mobile only, below country */}
-          {!isOneWay && result.returnDepartureHour !== undefined && result.returnArrivalHour !== undefined && (
+          {!isOneWay && returnLeg?.departureHour !== undefined && returnLeg.arrivalHour !== undefined && (
             <span className="sm:hidden block text-[10px] text-slate-400 tabular-nums mt-1 leading-tight text-right">
-              {fmtHour(result.returnDepartureHour)} → {fmtHour(result.returnArrivalHour)}
+              {fmtHour(returnLeg.departureHour)} → {fmtHour(returnLeg.arrivalHour)}
             </span>
           )}
         </div>
@@ -110,40 +114,44 @@ export function FlightRow({ result, index, cabinClass = 'economy', travelers = 1
           </div>
 
           {/* Return leg (round-trip only) */}
-          {!isOneWay && result.returnDate && (
+          {!isOneWay && result.returnDate && (returnLeg ? (
             <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-4 py-2.5">
-              <AirlineLogo code={result.airlineCode} size={24} />
+              <AirlineLogo code={returnLeg.airlineCode} size={24} />
               <div className="flex-1 min-w-0">
                 <RouteBar
                   from={result.destination}
                   to={result.origin}
-                  stops={result.stops}
-                  layovers={result.layovers}
-                  layoverDurations={result.layoverDurations}
+                  stops={returnLeg.stops}
+                  layovers={returnLeg.layovers}
+                  layoverDurations={returnLeg.layoverDurations}
                   fromDate={formatLegDate(result.returnDate)}
                 />
               </div>
               <div className="shrink-0 hidden sm:flex flex-col items-end gap-0.5">
-                {result.duration && (
+                {returnLeg.duration && (
                   <span className="text-xs text-slate-400 tabular-nums">
-                    {formatDuration(result.duration)}
+                    {formatDuration(returnLeg.duration)}
                   </span>
                 )}
-                {result.returnDepartureHour !== undefined && result.returnArrivalHour !== undefined && (
+                {returnLeg.departureHour !== undefined && returnLeg.arrivalHour !== undefined && (
                   <span className="text-xs text-slate-400 tabular-nums">
-                    {fmtHour(result.returnDepartureHour)} → {fmtHour(result.returnArrivalHour)}
+                    {fmtHour(returnLeg.departureHour)} → {fmtHour(returnLeg.arrivalHour)}
                   </span>
                 )}
               </div>
             </div>
-          )}
+          ) : (
+            <div className="flex px-2 sm:px-4 py-1.5">
+              <ReturnFlightButton date={formatLegDate(result.returnDate)} state={returnState} />
+            </div>
+          ))}
         </div>
 
         {/* ── Right: baggage + price + CTA ── */}
         <div className="flex flex-col items-end justify-center gap-1.5 px-2 py-2 sm:px-3 sm:py-3 border-l border-slate-100 shrink-0">
           <BaggageInfo carryOn={1} checked={0} />
           <div className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
-            {formatPrice(result.price, result.currency)}
+            {formatPrice(price, result.currency)}
           </div>
           <div className="flex items-center gap-1.5">
             <DealBadge rating={result.dealRating} percent={result.dealPercent} />

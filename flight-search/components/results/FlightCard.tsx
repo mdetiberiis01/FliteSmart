@@ -8,6 +8,8 @@ import { PriceSparkline } from './PriceSparkline';
 import { AirlineLogo } from './AirlineLogo';
 import { BaggageInfo } from './BaggageInfo';
 import { RouteBar } from './RouteBar';
+import { ReturnFlightButton } from './ReturnFlightButton';
+import { useReturnLeg } from '@/hooks/useReturnLeg';
 import { motion } from 'framer-motion';
 
 interface Props {
@@ -69,6 +71,8 @@ const GOOGLE_CABIN: Record<string, string> = { economy: 'e', premium_economy: 'p
 
 export function FlightCard({ result, index, cabinClass = 'economy', travelers = 1, tripType = 'roundtrip' }: Props) {
   const isOneWay = tripType === 'oneway';
+  const returnState = useReturnLeg(result, cabinClass);
+  const { returnLeg, price } = returnState;
   function handleClick() {
     const origin = result.origin || '';
     const dest = result.destination || '';
@@ -98,7 +102,7 @@ export function FlightCard({ result, index, cabinClass = 'economy', travelers = 
         </div>
         <div className="text-right">
           <div className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">
-            {formatPrice(result.price, result.currency)}
+            {formatPrice(price, result.currency)}
           </div>
           <div className="text-xs text-slate-400">per person</div>
         </div>
@@ -118,20 +122,22 @@ export function FlightCard({ result, index, cabinClass = 'economy', travelers = 
           depHour={result.departureHour}
           arrHour={result.arrivalHour}
         />
-        {!isOneWay && result.returnDate && (
+        {!isOneWay && result.returnDate && (returnLeg ? (
           <LegRow
-            airlineCode={result.airlineCode}
+            airlineCode={returnLeg.airlineCode}
             date={formatLegDate(result.returnDate)}
             from={result.destination}
             to={result.origin}
-            stops={result.stops}
-            layovers={result.layovers}
-            layoverDurations={result.layoverDurations}
-            duration={result.duration}
-            depHour={result.returnDepartureHour}
-            arrHour={result.returnArrivalHour}
+            stops={returnLeg.stops}
+            layovers={returnLeg.layovers}
+            layoverDurations={returnLeg.layoverDurations}
+            duration={returnLeg.duration}
+            depHour={returnLeg.departureHour}
+            arrHour={returnLeg.arrivalHour}
           />
-        )}
+        ) : (
+          <ReturnFlightButton date={formatLegDate(result.returnDate)} state={returnState} />
+        ))}
       </div>
 
       {/* Baggage + deal badge + historical low */}

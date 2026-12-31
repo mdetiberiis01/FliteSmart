@@ -108,9 +108,8 @@ export async function GET(request: NextRequest) {
     .sort((a, b) => a.price - b.price)
     .slice(0, 6);
 
-  if (destinations.length === 0) {
-    return NextResponse.json({ destinations: buildMockTrending() });
-  }
+  // No live fares: say so rather than show sample prices as if they were real.
+  if (destinations.length === 0) return NextResponse.json({ destinations: [] });
 
   cache.set(origin, { ts: Date.now(), destinations });
   return NextResponse.json({ destinations });

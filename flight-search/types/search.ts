@@ -17,7 +17,22 @@ export interface PricePoint {
   price: number;
 }
 
-export interface SearchResult {
+/** One direction of a trip. Times are local to each airport. */
+export interface FlightLeg {
+  airline: string;
+  airlineCode: string;
+  stops: number;
+  layovers?: string[]; // IATA codes of intermediate airports, e.g. ["CDG", "AMS"]
+  layoverDurations?: number[]; // connection time in minutes for each layover
+  duration: string; // ISO 8601, e.g. "PT7H30M"
+  departureHour?: number;
+  departureTime?: string; // HH:MM
+  arrivalHour?: number;
+  arrivalTime?: string; // HH:MM
+  arrivalDayOffset?: number; // days after departure
+}
+
+export interface SearchResult extends FlightLeg {
   id: string;
   origin: string;
   destination: string;
@@ -28,16 +43,10 @@ export interface SearchResult {
   returnDate?: string;
   price: number;
   currency: string;
-  airline: string;
-  airlineCode: string;
-  stops: number;
-  layovers?: string[]; // IATA codes of intermediate airports, e.g. ["CDG", "AMS"]
-  layoverDurations?: number[]; // connection time in minutes for each layover
-  duration: string;
-  departureHour?: number;
-  arrivalHour?: number;
-  returnDepartureHour?: number;
-  returnArrivalHour?: number;
+  /** Only present when a provider told us the return flight. Never estimated. */
+  returnLeg?: FlightLeg;
+  /** Looks up the return flight on request, for one paid search. See useReturnLeg. */
+  departureToken?: string;
   bookingUrl?: string;
   bookingToken?: string;
   historicalLow: number | null;
