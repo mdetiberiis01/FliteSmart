@@ -134,7 +134,8 @@ export async function searchFlights(
   departureDate: string,
   returnDate?: string,
   cabinClass = 'economy',
-  reuseSeconds = SEARCH_REUSE_SECONDS
+  reuseSeconds = SEARCH_REUSE_SECONDS,
+  exactDate = false
 ): Promise<ProviderReply> {
   if (!SERPAPI_KEY) {
     console.error('[serpapi] SERPAPI_KEY is not set — no live flight data will be returned');
@@ -142,11 +143,11 @@ export async function searchFlights(
   }
 
   try {
-    // If the exact date has no indexed flights, try once more two days later.
+    // If the date has no indexed flights, try once more two days later, unless only that date will do.
     let data: SerpApiFlightsResponse = {};
     let searchedReturn = returnDate;
     let searchedDeparture = departureDate;
-    for (const offset of [0, 2]) {
+    for (const offset of exactDate ? [0] : [0, 2]) {
       searchedDeparture = shiftDate(departureDate, offset);
       searchedReturn = returnDate ? shiftDate(returnDate, offset) : undefined;
       data = await fetchFlights(

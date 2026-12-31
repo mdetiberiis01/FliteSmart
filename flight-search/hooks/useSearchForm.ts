@@ -35,6 +35,7 @@ export function useSearchForm(initial?: Partial<SearchParams>) {
 
   function updateField<K extends keyof SearchParams>(key: K, value: SearchParams[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setError(null);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -44,7 +45,7 @@ export function useSearchForm(initial?: Partial<SearchParams>) {
       return;
     }
     if (form.flexibility === 'custom' && (!form.customDateStart || !form.customDateEnd)) {
-      setError('Pick your earliest and latest dates.');
+      setError(form.customDateStart ? 'Pick the latest day you could leave.' : 'Pick when you want to leave.');
       return;
     }
 

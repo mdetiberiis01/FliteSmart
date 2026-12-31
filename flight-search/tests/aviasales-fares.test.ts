@@ -28,12 +28,12 @@ const savePriceSnapshots = vi.fn();
 let paid: string[];
 let free: URL[];
 
-function serve(offers: ReturnType<typeof offer>[] | 'down') {
+function serve(offers: ReturnType<typeof offer>[] | 'down', googleReply: object = google) {
   vi.stubGlobal('fetch', vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.host === 'serpapi.com') {
       paid.push(url.searchParams.get('outbound_date')!);
-      return Response.json(google);
+      return Response.json(googleReply);
     }
     free.push(url);
     if (offers === 'down') return new Response('no', { status: 500 });
@@ -137,6 +137,21 @@ describe('searching with both sites', () => {
     const [best] = await search({ customDateStart: '2027-02-09', customDateEnd: '2027-02-09' });
     expect(best.price).toBe(300);
     expect(paid).toEqual([]);
+  });
+
+  it('looks up exactly the one date chosen for a one-way trip', async () => {
+    serve([]);
+    await search({ tripType: 'oneway', customDateStart: '2027-02-11', customDateEnd: '2027-02-11' });
+    expect(paid).toEqual(['2027-02-11']);
+  });
+
+  it('never moves to another day when one exact date has no flights', async () => {
+    serve([], {});
+    expect(await search({ tripType: 'oneway', customDateStart: '2027-02-11', customDateEnd: '2027-02-11' })).toEqual([]);
+    expect(paid).toEqual(['2027-02-11']);
+    paid = [];
+    await search({ customDateStart: '2027-02-09', customDateEnd: '2027-02-10' });
+    expect(paid).toEqual(['2027-02-09', '2027-02-11']);
   });
 
   it('uses Google alone for alerts and other cabins, and when Aviasales is down', async () => {

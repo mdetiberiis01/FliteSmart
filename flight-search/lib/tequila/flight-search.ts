@@ -37,7 +37,8 @@ export async function searchFlightsTequila(
   destination: string,
   departureDate: string,
   returnDate?: string,
-  cabinClass = 'economy'
+  cabinClass = 'economy',
+  exactDate = false
 ): Promise<ProviderReply> {
   if (!TEQUILA_API_KEY) return { flights: [], pricePoints: [] };
 
@@ -45,9 +46,9 @@ export async function searchFlightsTequila(
     const url = new URL('https://api.tequila.kiwi.com/v2/search');
     url.searchParams.set('fly_from', origin);
     url.searchParams.set('fly_to', destination);
-    const depPlus2 = addDays(departureDate, 2);
+    const lastDeparture = addDays(departureDate, exactDate ? 0 : 2);
     url.searchParams.set('date_from', toTequilaDate(departureDate));
-    url.searchParams.set('date_to', toTequilaDate(depPlus2));
+    url.searchParams.set('date_to', toTequilaDate(lastDeparture));
     if (returnDate) {
       const retPlus2 = addDays(returnDate, 2);
       url.searchParams.set('return_from', toTequilaDate(returnDate));

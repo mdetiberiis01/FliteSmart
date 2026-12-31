@@ -65,6 +65,11 @@ describe('custom search dates', () => {
   it('stay inside the dates chosen', () => {
     expect(dates('2027-02-03', '2027-02-17')).toEqual(['2027-02-09', '2027-02-16']);
   });
+  it('search one exact date even when it is only days away', () => {
+    expect(dates('2027-01-01', '2027-01-01')).toEqual(['2027-01-01']);
+    expect(dates('2026-12-31', '2026-12-31')).toEqual(['2026-12-31']);
+    expect(dates('2026-12-28', '2026-12-28')).toEqual([]);
+  });
   it('use the chosen day when there is no Tuesday', () => {
     expect(dates('2027-02-11', '2027-02-11')).toEqual(['2027-02-11']);
   });

@@ -42,6 +42,11 @@ export function generateSearchDates(
   return dates;
 }
 
+/** True when someone chose one exact day to leave, so no other day will do. */
+export function isExactDate(flexibility: string, customDateStart?: string, customDateEnd?: string): boolean {
+  return flexibility === 'custom' && !!customDateStart && customDateStart.slice(0, 10) === customDateEnd?.slice(0, 10);
+}
+
 /** The first and last day someone could leave, or null when there are no dates to search. */
 export function getSearchWindow(
   flexibility: string,
@@ -58,12 +63,16 @@ export function getSearchWindow(
   const start = isCustom ? customDateStart.slice(0, 10) : ranges[0].start;
   const end = isCustom ? customDateEnd.slice(0, 10) : ranges[ranges.length - 1].end;
 
-  // Must be at least 3 days out
-  const earliest = new Date();
-  earliest.setHours(0, 0, 0, 0);
-  earliest.setDate(earliest.getDate() + 3);
-  const earliestDate = earliest.toISOString().split('T')[0];
-  return { start: start > earliestDate ? start : earliestDate, end, isCustom };
+  // Must be at least 3 days out, unless one exact date was chosen: that date is what they asked
+  // for. The server's clock is UTC, where it can already be tomorrow for them, hence yesterday.
+  const lead = isExactDate(flexibility, customDateStart, customDateEnd) ? daysFromToday(-1) : daysFromToday(3);
+  return { start: start > lead ? start : lead, end, isCustom };
+}
+
+function daysFromToday(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toISOString().split('T')[0];
 }
 
 export function getDateRanges(
