@@ -42,8 +42,8 @@ const SECTIONS = [
         desc: 'View deal opens the same flight on the site named under it: Aviasales or Google Flights, whichever our price came from, with no booking fees from us. Aviasales prices can be up to two days old, so the price may have moved when you get there. We may earn a commission if you book on Aviasales, and it never changes the order of your results.',
       }
     : {
-        title: 'Book Direct on Google Flights',
-        desc: 'Every result opens the same flight on Google Flights, with no booking fees from us. You compare here and book there.',
+        title: 'Book the Flight You Picked',
+        desc: 'View deal opens the same flight on the site named under it: Aviasales or Google Flights, whichever our price came from, with no booking fees from us. You compare here and book there.',
       },
   {
     title: 'Price Alerts',

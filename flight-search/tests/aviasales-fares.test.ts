@@ -123,6 +123,15 @@ describe('searching with both sites', () => {
     expect((await search())[0]).toMatchObject({ price: 400, dataSource: 'serpapi' });
   });
 
+  it('still asks Google about dates where Aviasales is over budget', async () => {
+    serve([offer('2027-02-09', { price: 500 }), offer('2027-02-16', { price: 390 })]);
+    const results = await search({ maxBudget: 450 });
+    expect(paid).toEqual(['2027-02-02', '2027-02-09', '2027-02-23']);
+    expect(results[0].price).toBe(390);
+    serve([offer('2027-02-09', { price: 500 })]);
+    expect((await search({ maxBudget: 450 }))[0]).toMatchObject({ price: 400, dataSource: 'serpapi' });
+  });
+
   it('stays inside the dates chosen', async () => {
     serve([offer('2027-02-09'), offer('2027-02-20', { price: 100 })]);
     const [best] = await search({ customDateStart: '2027-02-09', customDateEnd: '2027-02-09' });

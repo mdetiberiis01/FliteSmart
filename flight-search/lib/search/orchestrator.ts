@@ -563,7 +563,8 @@ export async function orchestrateSearch(
       allResults.push(...aviasalesResults);
       const shown = aviasalesResults.filter(withinBudget);
       if (shown.length) onBatch?.(shown);
-      const priced = new Set(aviasalesFares.map((fare) => fare.departureDate));
+      // A date whose Aviasales fare is over budget is still looked up, as Google may have a cheaper one.
+      const priced = new Set(shown.map((fare) => fare.departureDate));
       checked += searchDates.filter((dep) => priced.has(dep)).length;
 
       await Promise.all(
