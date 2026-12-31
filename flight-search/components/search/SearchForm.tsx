@@ -1,115 +1,119 @@
 'use client';
 
+import { useState } from 'react';
+import { ArrowLeftRight, Search } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useSearchForm } from '@/hooks/useSearchForm';
 import { OriginInput } from './OriginInput';
 import { DestinationInput } from './DestinationInput';
-import { DateFlexibilityPicker } from './DateFlexibilityPicker';
-import { SearchButton } from './SearchButton';
+import { DateFlexibilityPicker, flexibilityLabel } from './DateFlexibilityPicker';
+import { TripLengthPicker, tripLengthLabel } from './TripLengthPicker';
 import { TripOptionsBar } from './TripOptionsBar';
-import { motion } from 'framer-motion';
-
-const TRIP_DAY_PRESETS = [3, 5, 7, 10, 14, 21];
 
 interface Props {
-  hook?: ReturnType<typeof useSearchForm>;
+  hook: ReturnType<typeof useSearchForm>;
 }
 
-export function SearchForm({ hook: externalHook }: Props) {
-  const internalHook = useSearchForm();
-  const { form, updateField, handleSubmit, isLoading, error } = externalHook ?? internalHook;
+/** The one search bar, used on the homepage and above the results. */
+export function SearchForm({ hook }: Props) {
+  const { form, updateField, handleSubmit, error } = hook;
+  const [datesOpen, setDatesOpen] = useState(false);
+  const [lengthOpen, setLengthOpen] = useState(false);
+  const oneWay = form.tripType === 'oneway';
+  // Only an airport can be a starting point, so regions and "anywhere" can't be swapped.
+  const canSwap = Boolean(form.origin) && /^[A-Z]{3}$/.test(form.destination);
+
+  function swap() {
+    updateField('origin', form.destination);
+    updateField('originName', form.destinationLabel || form.destination);
+    updateField('destination', form.origin);
+    updateField('destinationLabel', form.originName || form.origin);
+  }
 
   return (
-    <motion.form
-      onSubmit={handleSubmit}
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-      className="bg-white p-6 md:p-8 w-full"
-    >
-      {/* Trip options bar */}
+    <form onSubmit={handleSubmit} noValidate aria-label="Search flights">
       <TripOptionsBar
         tripType={form.tripType ?? 'roundtrip'}
         travelers={form.travelers ?? 1}
         cabinClass={form.cabinClass ?? 'economy'}
-        onChange={(field, value) => updateField(field as keyof typeof form, value as never)}
+        onChange={(field, value) => updateField(field, value as never)}
       />
 
-      {/* Row 1: From / To */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-        <OriginInput
-          value={form.origin}
-          displayName={form.originName || ''}
-          onChange={(code, name) => {
-            updateField('origin', code);
-            updateField('originName', name);
-          }}
-        />
-        <DestinationInput
-          value={form.destination}
-          onChange={(value) => updateField('destination', value)}
-        />
-      </div>
+      <div className={`mt-2 grid gap-2 grid-cols-2 ${oneWay ? 'lg:grid-cols-[1fr_1fr_190px_auto]' : 'lg:grid-cols-[1fr_1fr_170px_130px_auto]'}`}>
+        <div className="relative col-span-2 grid gap-2 lg:grid-cols-2">
+          <OriginInput
+            value={form.origin}
+            displayName={form.originName || ''}
+            invalid={Boolean(error) && !form.origin}
+            onChange={(code, name) => { updateField('origin', code); updateField('originName', name); }}
+          />
+          <DestinationInput
+            value={form.destination}
+            displayName={form.destinationLabel}
+            invalid={Boolean(error) && !form.destination}
+            onChange={(value, label) => { updateField('destination', value); updateField('destinationLabel', label); }}
+          />
+          {canSwap && (
+            <button
+              type="button"
+              onClick={swap}
+              aria-label="Swap from and to"
+              title="Swap from and to"
+              className="absolute z-10 right-4 lg:right-auto lg:left-1/2 top-1/2 -translate-y-1/2 lg:-translate-x-1/2 w-9 h-9 grid place-items-center rounded-full border border-slate-300 bg-white text-slate-700 hover:border-brand hover:text-brand"
+            >
+              <ArrowLeftRight className="w-4 h-4 rotate-90 lg:rotate-0" />
+            </button>
+          )}
+        </div>
 
-      {/* Row 2: When / Trip length */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-5 pb-5 border-b border-slate-100">
-        <DateFlexibilityPicker
-          value={form.flexibility}
-          customStart={form.customDateStart}
-          customEnd={form.customDateEnd}
-          onChange={(flexibility, start, end) => {
-            updateField('flexibility', flexibility);
-            if (start) updateField('customDateStart', start);
-            if (end) updateField('customDateEnd', end);
-          }}
-        />
+        <Popover open={datesOpen} onOpenChange={setDatesOpen}>
+          <PopoverTrigger className={`search-field text-left ${oneWay ? 'col-span-2 lg:col-span-1' : ''}`}>
+            <span className="min-w-0">
+              <span className="search-label">Leave</span>
+              <span className="block text-[15px] font-medium text-slate-900 truncate">
+                {flexibilityLabel(form.flexibility, form.customDateStart, form.customDateEnd)}
+              </span>
+            </span>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-[min(380px,calc(100vw-2rem))] rounded-lg">
+            <DateFlexibilityPicker
+              value={form.flexibility}
+              customStart={form.customDateStart}
+              customEnd={form.customDateEnd}
+              onChange={(flexibility, start, end) => {
+                updateField('flexibility', flexibility);
+                if (start !== undefined) updateField('customDateStart', start);
+                if (end !== undefined) updateField('customDateEnd', end);
+                if (flexibility !== 'custom') setDatesOpen(false);
+              }}
+            />
+            {form.flexibility === 'custom' && (
+              <button type="button" onClick={() => setDatesOpen(false)} className="btn btn-primary btn-sm w-full mt-3">Done</button>
+            )}
+          </PopoverContent>
+        </Popover>
 
-        {/* Trip duration — not shown for one-way searches */}
-        {form.tripType !== 'oneway' && (
-          <div>
-            <label className="block text-sm text-slate-600 mb-2">Trip length</label>
-            <div className="flex flex-wrap items-center gap-2">
-              {TRIP_DAY_PRESETS.map((days) => (
-                <motion.button
-                  key={days}
-                  type="button"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => updateField('tripDays', days)}
-                  className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all border ${
-                    form.tripDays === days
-                      ? 'bg-brand border-brand text-white shadow-md'
-                      : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {days}d
-                </motion.button>
-              ))}
-              <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-full px-3 py-1.5">
-                <input
-                  type="number"
-                  min={1}
-                  max={90}
-                  value={TRIP_DAY_PRESETS.includes(form.tripDays ?? 7) ? '' : (form.tripDays ?? '')}
-                  onChange={(e) => {
-                    const v = parseInt(e.target.value);
-                    if (!isNaN(v) && v >= 1 && v <= 90) updateField('tripDays', v);
-                  }}
-                  placeholder="Custom"
-                  className="w-14 bg-transparent text-slate-700 text-sm focus:outline-none placeholder-slate-400 text-center"
-                />
-                <span className="text-slate-400 text-xs">days</span>
-              </div>
-            </div>
-          </div>
+        {!oneWay && (
+          <Popover open={lengthOpen} onOpenChange={setLengthOpen}>
+            <PopoverTrigger className="search-field text-left">
+              <span className="min-w-0">
+                <span className="search-label">Trip length</span>
+                <span className="block text-[15px] font-medium text-slate-900 truncate">{tripLengthLabel(form.tripDays ?? 7)}</span>
+              </span>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-[min(320px,calc(100vw-2rem))] rounded-lg">
+              <TripLengthPicker value={form.tripDays ?? 7} onChange={(days) => { updateField('tripDays', days); setLengthOpen(false); }} />
+            </PopoverContent>
+          </Popover>
         )}
+
+        <button type="submit" className="btn btn-primary h-14 px-7 col-span-2 lg:col-span-1">
+          <Search className="w-[18px] h-[18px]" aria-hidden="true" />
+          Search
+        </button>
       </div>
 
-      {error && <p className="text-red-500 text-sm mt-4">{error}</p>}
-
-      {/* Search button */}
-      <div className="flex justify-end mt-5">
-        <SearchButton isLoading={isLoading} />
-      </div>
-    </motion.form>
+      {error && <p role="alert" className="mt-2 text-sm font-medium text-red-700">{error}</p>}
+    </form>
   );
 }

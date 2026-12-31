@@ -24,7 +24,13 @@ describe('spreadDates', () => {
 describe('rotateDates', () => {
   it('covers every date once per cycle', () => {
     const list = dates.slice(0, 17);
-    const seen = [100, 101, 102, 103, 104, 105].flatMap((day) => rotateDates(list, 3, day));
+    const seen = [102, 103, 104, 105, 106, 107].flatMap((day) => rotateDates(list, 3, day));
     expect([...seen].sort()).toEqual([...list].sort());
+  });
+
+  it('still reaches every date when only every other day runs', () => {
+    const list = dates.slice(0, 17);
+    const seen = Array.from({ length: 6 }, (_, i) => 102 + i * 2).flatMap((day) => rotateDates(list, 3, day));
+    expect(new Set(seen).size).toBe(17);
   });
 });

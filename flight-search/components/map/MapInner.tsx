@@ -11,7 +11,7 @@ interface Props {
 
 const DEAL_COLORS: Record<string, string> = {
   great: '#34d399',
-  good:  '#a3a3a3',
+  good:  '#7dd3a8',
   fair:  '#d97706',
   high:  '#dc2626',
 };
@@ -210,11 +210,11 @@ export default function MapInner({ results, origin }: Props) {
   }, [results]);
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-      <div ref={mapRef} className="h-72 w-full" />
-      <div className="flex items-center gap-4 px-4 py-2 border-t border-slate-200 text-xs text-slate-400">
+    <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+      <div ref={mapRef} className="h-64 w-full" />
+      <div className="flex items-center gap-4 px-4 py-2 border-t border-slate-200 text-xs text-slate-600">
         <span className="flex items-center gap-1.5"><span style={{ background: '#34d399', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> Great deal</span>
-        <span className="flex items-center gap-1.5"><span style={{ background: '#a3a3a3', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> Good</span>
+        <span className="flex items-center gap-1.5"><span style={{ background: '#7dd3a8', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> Good</span>
         <span className="flex items-center gap-1.5"><span style={{ background: '#d97706', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> Fair</span>
         <span className="flex items-center gap-1.5"><span style={{ background: '#dc2626', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> High</span>
       </div>

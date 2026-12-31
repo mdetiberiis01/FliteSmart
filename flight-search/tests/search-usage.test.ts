@@ -7,7 +7,7 @@ const flight = {
 
 /** Counts SerpApi lookups; every other provider is left unconfigured. */
 async function setup(reply: Reply = { body: flight }) {
-  const calls: { url: URL; init?: { next?: { revalidate?: number } } }[] = [];
+  const calls: { url: URL; init?: { cache?: string; headers?: Record<string, string>; next?: { revalidate?: number } } }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     if (url.host !== 'serpapi.com') throw new Error('unexpected request to ' + url.host);
@@ -59,6 +59,24 @@ describe('paid lookups per search', () => {
     const { calls, orchestrateSearch } = await setup();
     await orchestrateSearch({ ...anytime, destination: 'LHR' });
     expect(calls.every((c) => c.init?.next?.revalidate === 12 * 60 * 60)).toBe(true);
+  });
+
+  it('never matches a response from an earlier 12-hour window', async () => {
+    const { calls } = await setup();
+    const { searchFlights } = await import('@/lib/serpapi/flight-search');
+    for (const now of ['2026-12-31T12:00:00Z', '2026-12-31T23:59:00Z', '2027-01-01T00:01:00Z']) {
+      vi.setSystemTime(new Date(now));
+      await searchFlights('JFK', 'LHR', '2027-03-02');
+    }
+    const windows = calls.map((c) => c.init?.headers?.['X-Reuse-Window']);
+    expect(windows[0]).toBe(windows[1]);
+    expect(windows[2]).not.toBe(windows[1]);
+  });
+
+  it('always fetches current prices for alert checks', async () => {
+    const { calls, orchestrateSearch } = await setup();
+    await orchestrateSearch({ ...anytime, destination: 'LHR' }, undefined, undefined, { alertDay: 0 });
+    expect(calls.every((c) => c.init?.cache === 'no-store' && !c.init.next)).toBe(true);
   });
 });
 

@@ -69,7 +69,14 @@ async function fetchOnce(
   url.searchParams.set('api_key', SERPAPI_KEY);
 
   // Successful responses are shared between requests, so repeating a search is free.
-  const response = await fetch(url.toString(), { next: { revalidate: reuseSeconds } });
+  // Next.js serves an expired copy once before refreshing it. The time window is a header,
+  // and so part of the cache key, which means a copy from an earlier window is never matched.
+  const response = await fetch(url.toString(), reuseSeconds > 0
+    ? {
+        next: { revalidate: reuseSeconds },
+        headers: { 'X-Reuse-Window': `${reuseSeconds}-${Math.floor(Date.now() / (reuseSeconds * 1000))}` },
+      }
+    : { cache: 'no-store' });
   if (!response.ok) {
     console.error('[serpapi]', response.status, await response.text().catch(() => ''));
     return { failed: true, data: null };
