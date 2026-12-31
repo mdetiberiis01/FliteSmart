@@ -7,6 +7,7 @@ interface Props {
   origin: string;
   originName: string;
   destination: string;
+  destinationLabel: string;
 }
 
 export function RouteSearch(route: Props) {

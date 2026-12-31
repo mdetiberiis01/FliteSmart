@@ -98,6 +98,7 @@ export default async function RoutePage({ params }: Props) {
             origin={lowest?.origin ?? from.airports[0]}
             originName={from.name}
             destination={lowest?.destination ?? to.airports[0]}
+            destinationLabel={to.name}
           />
         </div>
 
@@ -125,6 +126,7 @@ export default async function RoutePage({ params }: Props) {
                     origin={fare.origin}
                     originName={from.name}
                     destination={fare.destination}
+                    destinationLabel={to.name}
                     departureDate={fare.departureDate}
                     tripDays={tripDays(fare.departureDate, fare.returnDate)}
                     label={`Search ${formatDate(fare.departureDate, { month: 'long' })}`}

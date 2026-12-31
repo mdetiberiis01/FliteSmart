@@ -80,6 +80,24 @@ describe('paid lookups per search', () => {
   });
 });
 
+describe('fares kept for the route pages', () => {
+  it('saves round-trip economy results only, with no extra lookups', async () => {
+    const saveRouteFares = vi.fn();
+    vi.doMock('@/lib/supabase/route-fares', () => ({ saveRouteFares }));
+    const seenAt = '2026-12-31 12:00:00 UTC';
+    const { calls, orchestrateSearch } = await setup({ body: { ...flight, search_metadata: { created_at: seenAt } } });
+    const params = { ...anytime, destination: 'LHR', tripDays: 10 };
+    await orchestrateSearch({ ...params, cabinClass: 'business' });
+    await orchestrateSearch({ ...params, tripType: 'oneway' });
+    expect(saveRouteFares).not.toHaveBeenCalled();
+    calls.length = 0;
+    await orchestrateSearch(params);
+    expect(calls).toHaveLength(18);
+    expect(saveRouteFares).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ price: 400, seenAt })]), 10);
+    vi.doUnmock('@/lib/supabase/route-fares');
+  });
+});
+
 describe('retries', () => {
   it('tries one nearby date when there are no flights', async () => {
     const { calls } = await setup({ body: { error: "Google Flights hasn't returned any results." } });
