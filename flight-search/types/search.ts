@@ -22,6 +22,8 @@ export interface SearchParams {
 
 export interface PricePoint {
   month: string; // YYYY-MM
+  /** YYYY-MM-DD, when the provider gives a price for each day. */
+  date?: string;
   price: number;
 }
 

@@ -15,6 +15,7 @@ export interface FlightResult extends FlightLeg {
   bookingUrl?: string;
   bookingToken?: string;
   aviasalesTicket?: string;
+  foundOn?: string; // YYYY-MM-DD (UTC), the day Aviasales found this price
   seenAt?: string; // when Google Flights was checked; reused responses keep their original time
   origin?: string;
   destination?: string;
@@ -127,11 +128,11 @@ export async function searchFlights(
       }))
       .sort(cheapestFirst);
 
-    // Google's price history timestamps are in seconds.
-    const pricePoints: PricePoint[] = (data.price_insights?.price_history ?? []).map(([seconds, price]) => ({
-      month: new Date(seconds * 1000).toISOString().slice(0, 7),
-      price,
-    }));
+    // One price for each of about the last 60 days. Google's timestamps are in seconds.
+    const pricePoints: PricePoint[] = (data.price_insights?.price_history ?? []).map(([seconds, price]) => {
+      const date = new Date(seconds * 1000).toISOString().slice(0, 10);
+      return { month: date.slice(0, 7), date, price };
+    });
 
     return { flights, pricePoints };
   } catch (err) {

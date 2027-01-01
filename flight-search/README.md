@@ -58,6 +58,16 @@ Pages read these at build time, so redeploy after changing them. Removing one st
 
 `/api/book` turns each click into a tracked link. Travelpayouts reports show where the click came from as the SubID: `results`, `saved`, `home` or `alert_email`. If a log line says `untracked`, the visitor reached Aviasales but the click earns nothing; the line before it gives the reason.
 
+## Homepage data
+
+Everything priced on the homepage is real, and a section with no data is left out.
+
+- **Destination photos and Today's best deals** use free Aviasales fares. A deal is the cheapest date for a one-week trip when it is at least 15% below the middle price of the dates found. There have to be at least 3 deals.
+- **Popular routes and the month chart** use fares saved by earlier searches, and refresh hourly.
+- **The price chart and sample email** make one paid lookup every 3 days, about 10 a month for each Vercel environment, and stop once the plan has 250 lookups left.
+
+Google returns about 60 days of price history, so nothing may call it a year.
+
 ## Hotels
 
 The Hotels tab suggests cities, towns, islands and countries instead of airports. They come from `data/places.tsv.gz`, built by `scripts/build-places.py` from [GeoNames](https://www.geonames.org) (CC BY 4.0), which has to be credited.

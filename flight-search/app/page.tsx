@@ -1,124 +1,36 @@
-'use client';
-
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
-import { SearchForm } from '@/components/search/SearchForm';
-import { Hero } from '@/components/landing/Hero';
-import { TrendingDestinations, TrendingDest } from '@/components/landing/TrendingDestinations';
-import { useSearchForm } from '@/hooks/useSearchForm';
-import { getBookingLinks } from '@/lib/booking/booking-link';
-import { useAuth } from '@/lib/auth-context';
+import { CommonQuestions } from '@/components/landing/CommonQuestions';
+import { HomeSearch } from '@/components/landing/HomeSearch';
+import { ProductTour } from '@/components/landing/ProductTour';
+import { RouteList } from '@/components/routes/RouteList';
+import { getHomeHighlights } from '@/lib/home/highlights';
 
-const REASONS = [
-  {
-    title: 'See if the price is good',
-    text: 'Fares come with a year of price history, so you can tell a real deal from a normal price.',
-  },
-  {
-    title: 'Let the dates move',
-    text: 'Search a season or the whole year. We check flight and hotel prices across it and show the cheapest we find each month.',
-  },
-  {
-    title: 'Start without a destination',
-    text: 'Search a region, or Anywhere, and compare fares to different cities side by side.',
-  },
-];
+// Saved fares are refreshed hourly, and by the daily alert run when nobody visits.
+export const revalidate = 3600;
 
-export default function Home() {
-  const hook = useSearchForm();
-  const { user } = useAuth();
-  const homeAirport = user?.user_metadata?.home_airport as string | undefined;
-  const homeAirportName = user?.user_metadata?.home_airport_name as string | undefined;
-  const router = useRouter();
-  const [needsOrigin, setNeedsOrigin] = useState(false);
-
-  function handleTrendingSelect(dest: TrendingDest) {
-    // Go straight to this exact fare
-    if (dest.origin && (dest.bookingUrl || dest.aviasalesTicket)) {
-      const { main } = getBookingLinks({
-        origin: dest.origin,
-        destination: dest.destinationCode ?? '',
-        departureDate: dest.departureDate ?? '',
-        returnDate: dest.returnDate,
-        segments: dest.segments,
-        aviasalesTicket: dest.aviasalesTicket,
-      }, 'economy', 1, 'home');
-      window.open(main.url, '_blank', 'noopener,noreferrer');
-      return;
-    }
-
-    const origin = hook.form.origin;
-    if (!origin) {
-      hook.updateField('destination', dest.destination);
-      hook.updateField('destinationLabel', dest.city);
-      setNeedsOrigin(true);
-      hook.updateField('mode', 'flights');
-      // Waits for the field, which a hotel search doesn't show.
-      requestAnimationFrame(() => {
-        const input = document.querySelector<HTMLInputElement>('form[aria-label="Search flights"] input');
-        input?.scrollIntoView({ block: 'center' });
-        input?.focus({ preventScroll: true });
-      });
-      return;
-    }
-
-    router.push(`/results?${new URLSearchParams({
-      origin,
-      originName: hook.form.originName || origin,
-      destination: dest.destination,
-      flexibility: 'anytime',
-      tripType: hook.form.tripType ?? 'roundtrip',
-      tripDays: String(hook.form.tripDays ?? 7),
-      cabinClass: hook.form.cabinClass ?? 'economy',
-      travelers: String(hook.form.travelers ?? 1),
-    })}`);
-  }
+export default async function Home() {
+  const { routes, monthPrices, example } = await getHomeHighlights();
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
       <Nav activePage="flights" />
-
       <main className="flex-1">
-        <Hero>
-          <SearchForm hook={hook} />
-          {needsOrigin && !hook.form.origin && hook.form.mode !== 'hotels' && (
-            <p role="status" className="mt-2 text-sm font-medium text-slate-700">Now add where you’re flying from.</p>
-          )}
-        </Hero>
-
-        <section className="max-w-[1200px] mx-auto px-4 md:px-6 py-10 md:py-14">
-          <TrendingDestinations
-            onSelect={handleTrendingSelect}
-            origin={hook.form.origin || homeAirport}
-            originName={hook.form.originName || homeAirportName || hook.form.origin || homeAirport}
-          />
-        </section>
-
-        <section className="border-t border-slate-200">
-          <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-10 md:py-14 grid gap-8 md:grid-cols-3 md:gap-12">
-            {REASONS.map((r) => (
-              <div key={r.title}>
-                <h2 className="text-lg font-semibold text-navy">{r.title}</h2>
-                <p className="mt-1.5 text-[15px] leading-6 text-slate-600">{r.text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="max-w-[1200px] mx-auto px-4 md:px-6 pb-12 md:pb-16">
-          <div className="rounded-xl bg-brand-50 px-5 py-6 md:px-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <div>
-              <h2 className="text-xl font-semibold text-navy">Not ready to book?</h2>
-              <p className="mt-1 text-[15px] text-slate-700">Set the price you’d pay and we’ll email you when a fare drops below it.</p>
+        <HomeSearch />
+        <ProductTour example={example} monthPrices={monthPrices} />
+        {routes.length > 0 && (
+          <section className="max-w-[1200px] mx-auto px-4 md:px-6 py-12 md:py-16">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h2 className="text-2xl font-bold text-navy tracking-tight">Popular routes</h2>
+              <Link href="/flights" className="link">See all routes</Link>
             </div>
-            <Link href="/alerts" className="btn btn-primary self-start md:self-auto">Create a price alert</Link>
-          </div>
-        </section>
+            <p className="mt-1 mb-5 text-[15px] text-slate-600">Lowest round trips seen in searches over the last 30 days.</p>
+            <RouteList routes={routes} />
+          </section>
+        )}
+        <CommonQuestions />
       </main>
-
       <Footer />
     </div>
   );

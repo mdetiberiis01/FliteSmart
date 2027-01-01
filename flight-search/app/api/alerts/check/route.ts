@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { datesHavePassed, decideAlert } from '@/lib/alerts/rules';
 import { resolveDestination } from '@/lib/geo/resolve-destination';
@@ -98,6 +99,9 @@ async function runChecks() {
       results.push({ id, status: 'error' });
     }
   }
+
+  // On a quiet day nobody would trigger the homepage's own refresh, and it could show departed trips.
+  revalidatePath('/');
 
   return { checked: alerts.length, lookups, results };
 }

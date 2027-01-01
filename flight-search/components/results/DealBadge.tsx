@@ -13,11 +13,11 @@ export const RATINGS = {
   unknown: null,
 };
 
-/** Says how the fare compares with the lowest price seen in the last 12 months. */
+/** Says how the fare compares with the lowest price in Google's recent history, about 60 days. */
 export function DealBadge({ rating, percent }: Props) {
   const config = RATINGS[rating];
   if (!config) return null;
-  const label = percent !== null && percent <= 0 ? '12-month low' : config.label;
+  const label = percent !== null && percent <= 0 ? 'Recent low' : config.label;
   return (
     <span className={`inline-block px-2 py-0.5 rounded text-[13px] leading-5 font-semibold whitespace-nowrap ${config.color}`}>
       {label}
