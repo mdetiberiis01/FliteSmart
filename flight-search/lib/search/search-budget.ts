@@ -45,6 +45,21 @@ export function alertCheckCost(airportCount: number): number {
   return airportCount > 1 ? Math.min(airportCount, 6) * ALERT_DATES_PER_DAY_REGION : ALERT_DATES_PER_DAY_SINGLE;
 }
 
+/**
+ * Limits on visitors' paid lookups. Saved replies don't count, and price alerts aren't limited here.
+ * 40 a day covers one "Anywhere" search, or a few searches to one city.
+ */
+export const VISITOR_LOOKUPS_PER_DAY = 40;
+export const SIGNED_IN_LOOKUPS_PER_DAY = 80;
+/** People who share an internet connection also share this many times one person's limit. */
+export const NETWORK_MULTIPLE = 3;
+/** Fares on the homepage are counted apart from searches: 2 starting airports a day, at 10 lookups each. */
+export const HOMEPAGE_LOOKUPS_PER_DAY = 20;
+/** All visitors together, in one SerpApi billing month. */
+export const SITE_LOOKUPS_PER_MONTH = 750;
+/** Visitors' searches also stop once the plan has only this many lookups left, to keep alerts running. */
+export const LOOKUPS_KEPT_FOR_ALERTS = 250;
+
 /** How long an identical provider lookup is reused before it is paid for again. */
 export const SEARCH_REUSE_SECONDS = 12 * 60 * 60;
 export const TRENDING_REUSE_SECONDS = 3 * 24 * 60 * 60;

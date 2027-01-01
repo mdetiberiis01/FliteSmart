@@ -74,5 +74,6 @@ export interface SerpApiHotelProperty {
 
 export interface SerpApiHotelsResponse {
   properties?: SerpApiHotelProperty[];
+  search_metadata?: { created_at?: string };
   error?: string;
 }

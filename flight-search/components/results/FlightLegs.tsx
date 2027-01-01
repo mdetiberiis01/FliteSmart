@@ -2,6 +2,7 @@ import type { useReturnLeg } from '@/hooks/useReturnLeg';
 import { FlightLeg, SearchResult } from '@/types/search';
 import { formatDuration, formatPrice } from '@/lib/utils/format-price';
 import { AirlineLogo } from './AirlineLogo';
+import { limitReason, limitResets, SignInForMore } from './LimitNotice';
 
 export function formatLegDate(date?: string): string {
   if (!date) return '';
@@ -37,7 +38,7 @@ interface FlightLegsProps {
 
 /** Outbound flight, and the return when there is one. Used by both result layouts. */
 export function FlightLegs({ result, returnState, oneWay }: FlightLegsProps) {
-  const { returnLeg, price, status, canLoad, load } = returnState;
+  const { returnLeg, price, status, limit, canLoad, load } = returnState;
   const hasReturn = !oneWay && Boolean(result.returnDate);
 
   return (
@@ -70,6 +71,7 @@ export function FlightLegs({ result, returnState, oneWay }: FlightLegsProps) {
               ) : (
                 'Choose the return flight when you book.'
               )}
+              {limit && <> {limitReason(limit)}{limitResets(limit)} <SignInForMore limit={limit} /></>}
             </p>
           )}
         </div>

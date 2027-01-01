@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { orchestrateSearch, SearchCoverage } from '@/lib/search/orchestrator';
 import { PROVIDERS_DOWN_MESSAGE, SEARCH_ERROR_MESSAGE } from '@/lib/search/messages';
+import { limitsFor } from '@/lib/search/lookup-limits';
 import { MAX_NIGHTS } from '@/lib/hotels/totals';
 import { searchCombos, searchStays } from '@/lib/hotels/stay-search';
 import type { SearchParams } from '@/types/search';
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const limits = await limitsFor(req, 'search');
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
@@ -43,11 +45,16 @@ export async function POST(req: NextRequest) {
         let found = 0;
         const onBatch = (batch: object[]) => { found += batch.length; send({ results: batch }); };
         const onCoverage = (c: SearchCoverage) => { coverage = c; };
-        if (mode === 'hotels') await searchStays(params, onBatch, onCoverage);
-        else if (mode === 'combo') await searchCombos(params, onBatch, onCoverage);
-        else await orchestrateSearch(params, onBatch, { onCoverage });
+        await limits.run(async () => {
+          if (mode === 'hotels') await searchStays(params, onBatch, onCoverage);
+          else if (mode === 'combo') await searchCombos(params, onBatch, onCoverage);
+          else await orchestrateSearch(params, onBatch, { onCoverage });
+        });
+        const limit = limits.reached();
         const incomplete = coverage !== undefined && coverage.checked < coverage.planned;
-        if (incomplete && coverage?.checked === 0 && found === 0) {
+        if (limit) {
+          send({ done: true, limit });
+        } else if (incomplete && coverage?.checked === 0 && found === 0) {
           send({ error: PROVIDERS_DOWN_MESSAGE });
         } else {
           send(incomplete ? { done: true, incomplete: true } : { done: true });
@@ -63,6 +70,7 @@ export async function POST(req: NextRequest) {
 
   return new Response(stream, {
     headers: {
+      ...limits.headers,
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       'Connection': 'keep-alive',

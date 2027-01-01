@@ -47,7 +47,7 @@ interface Props {
 }
 
 export function StayResults({ params, originName, place }: Props) {
-  const { results, isLoading, error, incomplete, retry } = useSearchStream<StayResult>(params, cheapestPerMonth);
+  const { results, isLoading, error, incomplete, limit, retry } = useSearchStream<StayResult>(params, cheapestPerMonth);
   const [sortBy, setSortBy] = useState<StaySort>('price');
   const isCombo = params.mode === 'combo';
   const noun = isCombo ? 'trip' : 'stay';
@@ -86,6 +86,9 @@ export function StayResults({ params, originName, place }: Props) {
         isSample={!isLoading && results.length > 0 && results.every((r) => r.dataSource === 'demo')}
         stoppedEarly={Boolean(error)}
         incomplete={incomplete}
+        limit={limit}
+        stillShown={isCombo ? 'free fares and saved prices' : 'prices saved from recent searches'}
+        hasResults={results.length > 0}
         onRetry={retry}
       />
 
@@ -97,7 +100,7 @@ export function StayResults({ params, originName, place }: Props) {
         </div>
       ) : isLoading ? (
         <div className="space-y-3">{Array.from({ length: 4 }, (_, i) => <FlightRowSkeleton key={i} />)}</div>
-      ) : (
+      ) : !limit && (
         <div className="panel px-6 py-12 text-center">
           <h2 className="text-xl font-semibold text-slate-900">No {noun}s found</h2>
           <p className="mt-2 text-[15px] text-slate-600">

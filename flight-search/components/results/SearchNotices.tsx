@@ -1,3 +1,6 @@
+import type { LimitReached } from '@/types/limits';
+import { LimitNotice } from './LimitNotice';
+
 /** Messages that every kind of results page can show. */
 
 export function SearchFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -16,10 +19,14 @@ interface Props {
   isSample: boolean;
   stoppedEarly: boolean;
   incomplete: boolean;
+  limit?: LimitReached;
+  /** What a search still shows once a limit is reached, such as "free and saved fares". */
+  stillShown: string;
+  hasResults: boolean;
   onRetry: () => void;
 }
 
-export function SearchNotices({ noun, isSample, stoppedEarly, incomplete, onRetry }: Props) {
+export function SearchNotices({ noun, isSample, stoppedEarly, incomplete, limit, stillShown, hasResults, onRetry }: Props) {
   return (
     <>
       {isSample && (
@@ -34,6 +41,8 @@ export function SearchNotices({ noun, isSample, stoppedEarly, incomplete, onRetr
           <button type="button" onClick={onRetry} className="btn btn-secondary btn-sm">Try again</button>
         </div>
       )}
+
+      {limit && <LimitNotice limit={limit} stillShown={stillShown} hasResults={hasResults} />}
 
       {incomplete && (
         <p className="mb-4 text-sm text-slate-700">Some dates couldn’t be checked, so there may be other {noun}.</p>

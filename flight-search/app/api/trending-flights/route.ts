@@ -3,6 +3,7 @@ import { findAviasalesFares } from '@/lib/aviasales/flight-search';
 import { searchFlights, type FlightResult } from '@/lib/serpapi/flight-search';
 import { isMockMode } from '@/lib/search/orchestrator';
 import { FoundFare, saveRouteFares } from '@/lib/supabase/route-fares';
+import { limitsFor } from '@/lib/search/lookup-limits';
 import { TRENDING_REUSE_SECONDS } from '@/lib/search/search-budget';
 import { DEFAULT_ORIGIN, guessOrigin } from '@/lib/geo/guess-origin';
 import { getAirportInfo } from '@/lib/geo/airport-lookup';
@@ -140,6 +141,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (!origin) return respondWithGuess(request);
+  if (!/^[A-Z]{3}$/.test(origin)) return NextResponse.json({ destinations: [] });
 
   const hit = cache.get(origin);
   if (hit && Date.now() - hit.ts < CACHE_TTL) {
@@ -152,7 +154,8 @@ export async function GET(request: NextRequest) {
   const blockStart = new Date(Math.floor(Date.now() / blockMs) * blockMs);
 
   const found: FoundFare[] = [];
-  const settled = await Promise.allSettled(
+  const limits = await limitsFor(request, 'homepage');
+  const settled = await limits.run(() => Promise.allSettled(
     POPULAR_DESTINATIONS.map(async (dest) => {
       const dep = addDays(blockStart, (DEST_WEEKS_OUT[dest.iata] ?? 6) * 7);
       const ret = addDays(new Date(dep), 7);
@@ -170,7 +173,7 @@ export async function GET(request: NextRequest) {
       if (fromGoogle) found.push({ ...best, origin, destination: dest.iata });
       return toCard(origin, dest, best);
     })
-  );
+  ));
 
   await saveRouteFares(found, 7);
 
@@ -181,8 +184,9 @@ export async function GET(request: NextRequest) {
     .slice(0, 6);
 
   // No live fares: say so rather than show sample prices as if they were real.
-  if (destinations.length === 0) return NextResponse.json({ destinations: [] });
+  if (destinations.length === 0) return NextResponse.json({ destinations: [] }, { headers: limits.headers });
 
-  cache.set(origin, { ts: Date.now(), destinations });
-  return NextResponse.json({ destinations });
+  // With a limit reached, some fares are missing for this visitor only.
+  if (!limits.reached()) cache.set(origin, { ts: Date.now(), destinations });
+  return NextResponse.json({ destinations }, { headers: limits.headers });
 }

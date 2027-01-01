@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { limitsFor } from '@/lib/search/lookup-limits';
 import { findReturnFlight } from '@/lib/serpapi/flight-search';
 
 export const maxDuration = 60;
@@ -22,12 +23,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid flight' }, { status: 400 });
   }
 
+  const limits = await limitsFor(req, 'search');
   try {
-    const found = await findReturnFlight({ origin, destination, departureDate, returnDate, departureToken, cabinClass });
-    if (!found) return NextResponse.json({ error: 'No return flights found' }, { status: 404 });
-    return NextResponse.json(found);
+    const found = await limits.run(() => findReturnFlight({ origin, destination, departureDate, returnDate, departureToken, cabinClass }));
+    if (!found) return NextResponse.json({ error: 'No return flights found' }, { status: 404, headers: limits.headers });
+    return NextResponse.json(found, { headers: limits.headers });
   } catch (err) {
+    const limit = limits.reached();
+    if (limit) return NextResponse.json({ error: 'Search limit reached', limit }, { status: 429, headers: limits.headers });
     console.error('[search/return]', err);
-    return NextResponse.json({ error: 'Return flights are unavailable right now' }, { status: 503 });
+    return NextResponse.json({ error: 'Return flights are unavailable right now' }, { status: 503, headers: limits.headers });
   }
 }

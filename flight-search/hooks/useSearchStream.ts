@@ -1,10 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { authHeader } from '@/lib/supabase/auth-header';
+import type { LimitReached } from '@/types/limits';
 
 interface StreamEvent<T> {
   done?: boolean;
   incomplete?: boolean;
+  limit?: LimitReached;
   error?: string;
   results?: T[];
 }
@@ -18,6 +21,7 @@ export function useSearchStream<T>(body: object, merge: (results: T[]) => T[]) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [incomplete, setIncomplete] = useState(false);
+  const [limit, setLimit] = useState<LimitReached>();
   const [attempt, setAttempt] = useState(0);
   const request = JSON.stringify(body);
 
@@ -28,7 +32,7 @@ export function useSearchStream<T>(body: object, merge: (results: T[]) => T[]) {
       try {
         const res = await fetch('/api/search/stream', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...await authHeader() },
           body: request,
           signal: abortController.signal,
         });
@@ -57,7 +61,7 @@ export function useSearchStream<T>(body: object, merge: (results: T[]) => T[]) {
             if (!event.startsWith('data: ')) continue;
             try {
               const payload = JSON.parse(event.slice(6)) as StreamEvent<T>;
-              if (payload.done) { setIncomplete(Boolean(payload.incomplete)); return; }
+              if (payload.done) { setIncomplete(Boolean(payload.incomplete)); setLimit(payload.limit); return; }
               if (payload.error) { setError(payload.error); return; }
               const batch = payload.results;
               if (batch?.length) setResults((prev) => merge([...prev, ...batch]));
@@ -82,7 +86,8 @@ export function useSearchStream<T>(body: object, merge: (results: T[]) => T[]) {
     setResults([]);
     setError(null);
     setIncomplete(false);
+    setLimit(undefined);
     setAttempt((n) => n + 1);
   }, []);
-  return { results, isLoading, error, incomplete, retry };
+  return { results, isLoading, error, incomplete, limit, retry };
 }

@@ -40,7 +40,7 @@ interface FlightResultsProps {
 }
 
 function FlightResults({ params, originName, place, alertHref }: FlightResultsProps) {
-  const { results, isLoading, error, incomplete, retry } = useSearchStream<SearchResult>(params, clientDedup);
+  const { results, isLoading, error, incomplete, limit, retry } = useSearchStream<SearchResult>(params, clientDedup);
   const [showMap, setShowMap] = useState(false);
   const { origin, cabinClass, travelers, tripType } = params;
 
@@ -76,6 +76,9 @@ function FlightResults({ params, originName, place, alertHref }: FlightResultsPr
         isSample={!isLoading && results.length > 0 && results.every((r) => r.dataSource === 'demo')}
         stoppedEarly={Boolean(error)}
         incomplete={incomplete}
+        limit={limit}
+        stillShown="free and saved fares"
+        hasResults={results.length > 0}
         onRetry={retry}
       />
 
@@ -83,7 +86,10 @@ function FlightResults({ params, originName, place, alertHref }: FlightResultsPr
         <div className="mb-4"><DestinationMap results={results} origin={origin} cabinClass={cabinClass} travelers={travelers} /></div>
       )}
 
-      <ResultsGrid results={results} isLoading={isLoading} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
+      {/* With nothing to show, the notice above says why. */}
+      {!(limit && !results.length) && (
+        <ResultsGrid results={results} isLoading={isLoading} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
+      )}
     </>
   );
 }
