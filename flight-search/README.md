@@ -62,9 +62,10 @@ Pages read these at build time, so redeploy after changing them. Removing one st
 
 Everything priced on the homepage is real, and a section with no data is left out.
 
-- **Destination photos and Today's best deals** use free Aviasales fares. A deal is the cheapest date for a one-week trip when it is at least 15% below the middle price of the dates found. There have to be at least 3 deals.
+- **Destination photos** use free Aviasales fares. Once a visitor chooses an airport, they can also use paid lookups, which are limited per visitor.
+- **Best recent deals** use free Aviasales fares, and Google fares that searches saved in the last 7 days. A deal is a route's cheapest date when it is at least 15% below the middle price of 5 or more dates. Each route is compared with prices from one source only. There have to be at least 3 deals.
 - **Popular routes and the month chart** use fares saved by earlier searches, and refresh hourly.
-- **The price chart and sample email** make one paid lookup every 3 days, about 10 a month for each Vercel environment, and stop once the plan has 250 lookups left.
+- **The price chart and sample email** usually make one paid lookup every 3 days, about 10 a month for each Vercel environment. They try up to 3 routes, because Google has no history for some. They stop once the plan has 250 lookups left.
 
 Google returns about 60 days of price history, so nothing may call it a year.
 

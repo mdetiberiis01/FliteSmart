@@ -53,8 +53,25 @@ describe('deals', () => {
     expect(mocks.searchFlights).not.toHaveBeenCalled();
   });
 
+  it('fills gaps with fares saved from Google in the last week, one per date', async () => {
+    mocks.findAviasalesFares.mockResolvedValue([]);
+    const saved = (to: string, prices: number[], age = 1) => prices.map((price, i) => ({
+      origin: 'JFK', destination: to, departureDate: day(20 + i), returnDate: day(27 + i), price, airline: 'Test Air', stops: 0, observedAt: `${day(-age)}T12:00:00Z`,
+    }));
+    const fares: Record<string, object[]> = {
+      berlin: [...saved('BER', [300, 400, 400, 420, 440]), ...saved('BER', [350])], madrid: saved('MAD', [200, 400, 400, 400, 400]),
+      rome: saved('FCO', [320, 400, 400, 400, 400]), london: saved('LHR', [100, 400, 400, 400, 400]), lima: saved('LIM', [100, 400, 400, 400, 400], 9),
+    };
+    mocks.getCityRoutes.mockResolvedValue(['BER', 'MAD', 'FCO', 'LHR', 'LIM'].map((to) => ({ route: routeForAirports('JFK', to) })));
+    mocks.getRouteFares.mockImplementation(async (route: { to: { slug: string } }) =>
+      (fares[route.to.slug] as { price: number }[]).sort((a, b) => a.price - b.price));
+    const { deals } = await ask('?origin=JFK');
+    expect(deals.map((d: { city: string; percentBelow: number }) => [d.city, d.percentBelow])).toEqual([['Madrid', 50], ['Berlin', 25], ['Rome', 20]]);
+  });
+
   it('shows none rather than a thin list, and ignores unknown airports', async () => {
     mocks.findAviasalesFares.mockResolvedValue([]);
+    mocks.getCityRoutes.mockResolvedValue([]);
     expect((await ask('?origin=SEA')).deals).toEqual([]);
     mocks.findAviasalesFares.mockClear();
     expect((await ask('?origin=QQQ')).deals).toEqual([]);
@@ -83,6 +100,20 @@ describe('homepage highlights', () => {
     expect(mocks.searchFlights).toHaveBeenCalledTimes(1);
     expect(example).toMatchObject({ from: 'New York', to: 'London', departureDate: day(40), price: 510, seenAt: '2027-01-01T09:15:00.000Z' });
     expect(example!.history).toHaveLength(61);
+  });
+
+  it('tries another route when Google has no history for the first, and stops at three', async () => {
+    const routes = ['LHR', 'MAD', 'FCO', 'BER'].map((to) => ({ route: routeForAirports('JFK', to)!, fares: 5, minPrice: 500, lastSeen: day(0) }));
+    mocks.getCityRoutes.mockResolvedValue(routes);
+    mocks.searchFlights.mockResolvedValueOnce({ flights: [{ ...fare(510, 40), seenAt: '2027-01-01 09:15:00 UTC' }], pricePoints: [] });
+    const { example, monthPrices } = await load();
+    expect(example!.to).toBe('Madrid');
+    expect(monthPrices!.route.to.name).toBe('Madrid');
+
+    mocks.searchFlights.mockClear();
+    mocks.searchFlights.mockResolvedValue({ flights: [], pricePoints: [] });
+    expect((await load()).example).toBeNull();
+    expect(mocks.searchFlights).toHaveBeenCalledTimes(3);
   });
 
   it('spends nothing when the plan is low or unknown', async () => {
