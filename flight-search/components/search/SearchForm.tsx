@@ -5,6 +5,7 @@ import { ArrowLeftRight, Search } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useSearchForm } from '@/hooks/useSearchForm';
 import { MAX_NIGHTS } from '@/lib/hotels/totals';
+import { airportFor, isStayPlace } from '@/lib/search/stay-place';
 import type { SearchMode } from '@/types/search';
 import { ModeTabs } from './ModeTabs';
 import { OriginInput } from './OriginInput';
@@ -32,7 +33,7 @@ const FORM_NAMES: Record<SearchMode, string> = {
 
 /** The one search bar, used on the homepage and above the results. */
 export function SearchForm({ hook }: Props) {
-  const { form, updateField, handleSubmit, error } = hook;
+  const { form, updateField, fillDestination, handleSubmit, error } = hook;
   const [datesOpen, setDatesOpen] = useState(false);
   const [lengthOpen, setLengthOpen] = useState(false);
   const mode = form.mode ?? 'flights';
@@ -49,6 +50,13 @@ export function SearchForm({ hook }: Props) {
 
   function changeMode(next: SearchMode) {
     updateField('mode', next);
+    // Flights need an airport, and a place picked for hotels may not have one.
+    if (next !== 'hotels' && isStayPlace(form.destination)) {
+      const place = form.destination;
+      updateField('destination', '');
+      updateField('destinationLabel', '');
+      airportFor(place).then((airport) => { if (airport) fillDestination(airport); });
+    }
     if (next === 'flights' && form.tripType !== 'oneway') setOneDate(false);
   }
 
@@ -93,7 +101,8 @@ export function SearchForm({ hook }: Props) {
             />
           )}
           <DestinationInput
-            label={hotelsOnly ? 'Where' : 'To'}
+            key={hotelsOnly ? 'stay' : 'airport'}
+            forHotels={hotelsOnly}
             value={form.destination}
             displayName={form.destinationLabel}
             invalid={Boolean(error) && !form.destination}

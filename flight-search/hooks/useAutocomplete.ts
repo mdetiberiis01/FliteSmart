@@ -13,13 +13,16 @@ export interface AutocompleteItem {
   score: number;
 }
 
-async function fetchPlaces(q: string, type: string, signal?: AbortSignal): Promise<AutocompleteItem[]> {
+/** 'stay' finds cities, towns and areas for hotels. The others find airports. */
+export type PlaceType = 'origin' | 'destination' | 'stay';
+
+export async function fetchPlaces(q: string, type: PlaceType, signal?: AbortSignal): Promise<AutocompleteItem[]> {
   const res = await fetch(`/api/autocomplete?q=${encodeURIComponent(q)}&type=${type}`, { signal });
   if (!res.ok) throw new Error('Autocomplete failed');
   return res.json();
 }
 
-export function useAutocomplete(type: 'origin' | 'destination' = 'origin') {
+export function useAutocomplete(type: PlaceType = 'origin') {
   const [query, setQuery] = useState('');
   // Kept with the text they answer, because they arrive after more has been typed.
   const [answer, setAnswer] = useState<{ query: string; items: AutocompleteItem[] }>({ query: '', items: [] });

@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Globe, LocateFixed, MapPin, Plane } from 'lucide-react';
-import { AutocompleteItem, useAutocomplete } from '@/hooks/useAutocomplete';
+import { AutocompleteItem, PlaceType, useAutocomplete } from '@/hooks/useAutocomplete';
 
 export interface PlaceOption {
-  value: string; // airport code, or a region name
+  value: string; // airport code, or the name of a region or a place to stay
   label: string; // shown in the field once picked
   title: string;
   detail?: string;
@@ -13,7 +13,7 @@ export interface PlaceOption {
 }
 
 interface Props {
-  type: 'origin' | 'destination';
+  type: PlaceType;
   label: string;
   placeholder: string;
   value: string;
@@ -29,6 +29,7 @@ const ICONS = { airport: Plane, city: MapPin, region: Globe };
 
 function toOption(r: AutocompleteItem): PlaceOption {
   if (r.category === 'region') return { value: r.name, label: r.name, title: r.name, detail: 'Region', kind: 'region' };
+  if (!r.iataCode) return { value: r.name, label: r.name, title: r.cityName, detail: r.countryName, kind: 'city' };
   return {
     value: r.iataCode,
     label: `${r.cityName || r.name} (${r.iataCode})`,
@@ -55,6 +56,7 @@ export function PlaceField({ type, label, placeholder, value, displayName, onCha
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const examples = type === 'stay' ? 'city or town' : 'city or airport';
   const typing = query.trim().length >= 2;
   const options: PlaceOption[] = typing ? results.map(toOption) : suggestions;
   const showMenu = open && (typing || suggestions.length > 0);
@@ -98,6 +100,9 @@ export function PlaceField({ type, label, placeholder, value, displayName, onCha
     document.addEventListener('mousedown', onPointer);
     return () => document.removeEventListener('mousedown', onPointer);
   });
+
+  // A late answer must not fill in a field that is gone, such as after switching to another tab.
+  useEffect(() => () => { visit.current++; }, []);
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -185,7 +190,7 @@ export function PlaceField({ type, label, placeholder, value, displayName, onCha
       </div>
 
       {left === 'unmatched' && !value && (
-        <p role="alert" className="mt-1 text-[13px] text-red-700">No match for “{query}”. Choose a city or airport from the list.</p>
+        <p role="alert" className="mt-1 text-[13px] text-red-700">No match for “{query}”. Choose a {examples} from the list.</p>
       )}
       {locateError && <p role="alert" className="mt-1 text-[13px] text-red-700">{locateError}</p>}
 
@@ -194,7 +199,7 @@ export function PlaceField({ type, label, placeholder, value, displayName, onCha
           {!typing && <p className="px-3.5 pt-1.5 pb-1 text-[13px] font-medium text-slate-500">Open to ideas?</p>}
           {typing && isLoading && <p className="px-3.5 py-2.5 text-sm text-slate-600">Searching…</p>}
           {typing && !isLoading && options.length === 0 && (
-            <p className="px-3.5 py-2.5 text-sm text-slate-600">No matches for “{query}”. Try a city or airport code.</p>
+            <p className="px-3.5 py-2.5 text-sm text-slate-600">No matches for “{query}”. Try {type === 'stay' ? 'a city or town nearby' : 'a city or airport code'}.</p>
           )}
           <ul id={`${id}-list`} role="listbox" aria-label={label}>
             {!(typing && isLoading) && options.map((option, i) => {

@@ -7,6 +7,7 @@ export interface SearchParams {
   hotelStars?: number;
   origin: string;
   originName?: string;
+  /** An airport code, a region or "anywhere". For hotels, usually a place such as "Positano, Italy". */
   destination: string;
   destinationLabel?: string; // display text, e.g. "London (LHR)"
   flexibility: 'anytime' | 'spring' | 'summer' | 'fall' | 'winter' | 'custom';

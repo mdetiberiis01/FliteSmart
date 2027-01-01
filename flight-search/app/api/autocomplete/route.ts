@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AIRPORT_INFO } from '@/lib/geo/airport-lookup';
+import { searchPlaces } from '@/lib/geo/places';
+import { withoutAccents } from '@/lib/utils/without-accents';
 import { REGIONS } from '@/lib/geo/region-map';
 
 export interface AutocompleteResult {
@@ -165,10 +167,10 @@ async function buildIndex(): Promise<AutocompleteResult[]> {
 }
 
 function scoreMatch(result: AutocompleteResult, q: string): number {
-  const ql = q.toLowerCase();
+  const ql = withoutAccents(q);
   const code = result.iataCode.toLowerCase();
-  const name = result.name.toLowerCase();
-  const city = result.cityName.toLowerCase();
+  const name = withoutAccents(result.name);
+  const city = withoutAccents(result.cityName);
   const country = result.countryName.toLowerCase();
 
   let base = 0;
@@ -231,12 +233,37 @@ function matchingRegions(q: string): AutocompleteResult[] {
   return matches;
 }
 
+/** Places to stay, for hotel searches. No airports: a town doesn't need one. */
+function stayPlaces(q: string): AutocompleteResult[] {
+  return searchPlaces(q).map(({ name, area, label }) => ({
+    iataCode: '',
+    name: label,
+    cityName: name,
+    countryName: area,
+    detailedName: label,
+    subType: 'PLACE',
+    category: 'city',
+    score: 100,
+  }));
+}
+
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get('q');
   const type = request.nextUrl.searchParams.get('type') || 'origin';
 
   if (!q || q.length < 2) {
     return NextResponse.json([]);
+  }
+
+  if (type === 'stay') {
+    const regions = matchingRegions(q);
+    const [best, ...others] = stayPlaces(q);
+    // Leaving the field picks the first one, so a region has to be clearly meant: "euro" or
+    // "south am", but not "la", "south" or "north".
+    const typed = q.trim().toLowerCase();
+    const meansRegion = typed.length >= 4 && regions.some(({ name }) =>
+      name.toLowerCase().startsWith(typed) && (typed.includes(' ') || !name.includes(' ')));
+    return NextResponse.json((meansRegion ? [...regions, best, ...others] : [best, ...regions, ...others]).filter(Boolean));
   }
 
   let index: AutocompleteResult[];

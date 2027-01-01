@@ -20,7 +20,7 @@ export interface Hotel {
 /** A hotel stay, or a flight and the hotel stay that goes with it. */
 export interface StayResult {
   id: string;
-  destination: string; // IATA code
+  destination: string; // airport code, or a place's full name when only hotels were searched
   destinationCity: string;
   destinationCountry: string;
   /** YYYY-MM-DD. With a flight, the day it lands, or the day before if it lands in the small hours. */
