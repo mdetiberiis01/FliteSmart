@@ -145,13 +145,13 @@ describe('searching with both sites', () => {
     expect(paid).toEqual(['2027-02-11']);
   });
 
-  it('never moves to another day when one exact date has no flights', async () => {
+  it('never moves to another day when a date has no flights', async () => {
     serve([], {});
     expect(await search({ tripType: 'oneway', customDateStart: '2027-02-11', customDateEnd: '2027-02-11' })).toEqual([]);
     expect(paid).toEqual(['2027-02-11']);
     paid = [];
     await search({ customDateStart: '2027-02-09', customDateEnd: '2027-02-10' });
-    expect(paid).toEqual(['2027-02-09', '2027-02-11']);
+    expect(paid).toEqual(['2027-02-09']);
   });
 
   it('uses Google alone for alerts and other cabins, and when Aviasales is down', async () => {

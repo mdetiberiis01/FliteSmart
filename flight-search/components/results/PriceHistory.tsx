@@ -1,8 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { SearchResult } from '@/types/search';
 import { formatPrice } from '@/lib/utils/format-price';
-import { PriceSparkline } from './PriceSparkline';
+
+// The chart library is large, so it loads when a history is opened.
+const PriceSparkline = dynamic(() => import('./PriceSparkline').then((m) => m.PriceSparkline), {
+  ssr: false,
+  loading: () => <div className="h-28" />,
+});
 
 /** Twelve months of prices, with the numbers that explain the deal rating. */
 export function PriceHistory({ result }: { result: SearchResult }) {

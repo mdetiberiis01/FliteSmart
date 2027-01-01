@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Nav } from '@/components/ui/Nav';
@@ -29,36 +29,11 @@ const REASONS = [
 
 export default function Home() {
   const hook = useSearchForm();
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
   const homeAirport = user?.user_metadata?.home_airport as string | undefined;
   const homeAirportName = user?.user_metadata?.home_airport_name as string | undefined;
   const router = useRouter();
   const [needsOrigin, setNeedsOrigin] = useState(false);
-
-  // Priority: typed origin > home airport (account) > geolocation
-  // Wait for auth to finish loading before falling back to geo, so we
-  // don't start a geo request for a user who actually has a home airport set.
-  useEffect(() => {
-    if (authLoading) return;                          // wait for auth to resolve
-    if (homeAirport || hook.form.origin) return;      // already have an origin
-    if (!('geolocation' in navigator)) return;
-
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const res = await fetch(`/api/nearest-airport?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data.iataCode && !hook.form.origin) {
-            hook.updateField('origin', data.iataCode);
-            hook.updateField('originName', data.label || data.iataCode);
-          }
-        } catch {}
-      },
-      () => {} // permission denied — silently skip
-    );
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, homeAirport]);
 
   function handleTrendingSelect(dest: TrendingDest) {
     const origin = hook.form.origin;

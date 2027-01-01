@@ -1,3 +1,4 @@
+import { isSameAlert } from '../alerts/rules';
 import { getSupabaseAdmin } from './client';
 
 export interface PriceAlert {
@@ -36,6 +37,20 @@ export async function accountHasEmail(userId: string, email: string): Promise<bo
 
 export async function saveAlert(alert: Omit<PriceAlert, 'id' | 'created_at' | 'last_alerted_at' | 'is_active'>) {
   const supabase = getSupabaseAdmin();
+
+  // Saving the same alert twice would check it, and email about it, twice.
+  if (alert.user_id) {
+    const existing = await supabase
+      .from('price_alerts')
+      .select('*')
+      .eq('user_id', alert.user_id)
+      .eq('is_active', true)
+      .eq('destination', alert.destination);
+    if (existing.error) throw existing.error;
+    const same = (existing.data as PriceAlert[]).find((saved) => isSameAlert(saved, alert));
+    if (same) return same;
+  }
+
   const { data, error } = await supabase
     .from('price_alerts')
     .insert({

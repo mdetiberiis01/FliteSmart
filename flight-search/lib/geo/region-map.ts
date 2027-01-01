@@ -99,6 +99,9 @@ export const REGIONS: Record<string, RegionInfo> = {
 };
 
 export function resolveRegionAirports(query: string): string[] | null {
+  // An airport code is never a region, though some appear inside a region's name: RIC in "Latin America".
+  if (/^[A-Z]{3}$/.test(query.trim())) return null;
+
   const normalized = query.toLowerCase().trim();
 
   // Direct match

@@ -15,7 +15,7 @@ function CabinWindows() {
           {/* The sky behind shows while a photo loads, or if it can't. */}
           <span className="block w-full h-full overflow-hidden rounded-[38%/28%] bg-gradient-to-b from-[#7fb2ff] to-[#dcebff] ring-2 ring-[#102078]/35">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoUrl(view.id, 400)} alt="" loading={i > 2 ? 'lazy' : undefined} className="w-full h-full object-cover" />
+            <img src={photoUrl(view.id, 200, 280)} alt="" loading={i > 2 ? 'lazy' : undefined} className="w-full h-full object-cover" />
           </span>
         </span>
       ))}

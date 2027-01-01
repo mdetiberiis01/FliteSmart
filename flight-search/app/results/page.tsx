@@ -7,6 +7,7 @@ import { ResultsGrid } from '@/components/results/ResultsGrid';
 import { Bell, Map as MapIcon } from 'lucide-react';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
+import { useAuth } from '@/lib/auth-context';
 import { SearchForm } from '@/components/search/SearchForm';
 import { flexibilityLabel } from '@/components/search/DateFlexibilityPicker';
 import { tripLengthLabel } from '@/components/search/TripLengthPicker';
@@ -31,6 +32,7 @@ const DestinationMap = dynamic(
 function ResultsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { user } = useAuth();
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +114,11 @@ function ResultsContent() {
 
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done) {
+            // A finished search says so, which means this one was cut off.
+            setError('The connection dropped before the search finished.');
+            break;
+          }
           buffer += decoder.decode(value, { stream: true });
           const events = buffer.split('\n\n');
           buffer = events.pop() ?? '';
@@ -148,7 +154,8 @@ function ResultsContent() {
     tripType === 'oneway' ? 'one way' : `${tripLengthLabel(tripDays)}, round trip`,
     travelers === 1 ? '1 traveler' : `${travelers} travelers`,
   ].join(' · ');
-  const alertHref = `/account/add-alert?${new URLSearchParams({
+  // The public alerts page lets people sign up or sign in once they have filled in the alert.
+  const alertHref = `${user ? '/account/add-alert' : '/alerts'}?${new URLSearchParams({
     origin, originName, destination, destinationLabel: place, flexibility, tripDays: String(tripDays),
     ...(flexibility === 'custom' && {
       customDateStart: searchParams.get('customDateStart') ?? '',
@@ -181,7 +188,7 @@ function ResultsContent() {
       </div>
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 md:px-6 py-6">
-        {error ? (
+        {error && !results.length ? (
           <div role="alert" className="panel px-6 py-12 text-center">
             <h1 className="text-xl font-semibold text-slate-900">We couldn’t finish this search</h1>
             <p className="mt-2 mb-5 text-[15px] text-slate-600">{error}</p>
@@ -200,8 +207,8 @@ function ResultsContent() {
                 </p>
               </div>
               <div className="flex gap-2">
-                {results.length > 0 && (
-                  <button type="button" onClick={() => setShowMap((m) => !m)} aria-expanded={showMap} className="btn btn-secondary btn-sm">
+                {(isLoading || results.length > 0) && (
+                  <button type="button" disabled={!results.length} onClick={() => setShowMap((m) => !m)} aria-expanded={showMap} className="btn btn-secondary btn-sm">
                     <MapIcon className="w-4 h-4" aria-hidden="true" />
                     {showMap ? 'Hide map' : 'Show map'}
                   </button>
@@ -219,12 +226,19 @@ function ResultsContent() {
               </p>
             )}
 
+            {error && (
+              <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+                Search stopped early, so there may be other fares.
+                <button type="button" onClick={() => setAttempt((n) => n + 1)} className="btn btn-secondary btn-sm">Try again</button>
+              </div>
+            )}
+
             {incomplete && (
               <p className="mb-4 text-sm text-slate-700">Some dates couldn’t be checked, so there may be other fares.</p>
             )}
 
             {showMap && results.length > 0 && (
-              <div className="mb-4"><DestinationMap results={results} origin={origin} /></div>
+              <div className="mb-4"><DestinationMap results={results} origin={origin} cabinClass={cabinClass} travelers={travelers} /></div>
             )}
 
             <ResultsGrid key={query} results={results} isLoading={isLoading} cabinClass={cabinClass} travelers={travelers} tripType={tripType} />
@@ -237,9 +251,26 @@ function ResultsContent() {
   );
 }
 
+/** What the server sends, so the page has a shape before its code arrives. */
+function ResultsOutline() {
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-100">
+      <Nav activePage="flights" />
+      <div className="bg-white border-b border-slate-200 h-[69px] lg:h-[125px]" />
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 md:px-6 py-6">
+        <div className="mb-4 h-[100px] sm:h-[52px]">
+          <h1 className="text-2xl leading-8 font-bold text-navy tracking-tight">Searching for flights</h1>
+        </div>
+        <ResultsGrid results={[]} isLoading />
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
 export default function ResultsPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-100" />}>
+    <Suspense fallback={<ResultsOutline />}>
       <SearchResults />
     </Suspense>
   );

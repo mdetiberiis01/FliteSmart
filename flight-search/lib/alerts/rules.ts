@@ -61,6 +61,25 @@ export function decideAlert(alert: AlertState, results: SearchResult[], now = ne
   return deal && isNews(alert, deal.result.price, now) ? { kind: 'deal', ...deal } : null;
 }
 
+interface AlertTrip {
+  origin: string;
+  destination: string;
+  max_price: number;
+  flexibility?: string | null;
+  custom_date_start?: string | null;
+  custom_date_end?: string | null;
+  trip_days?: number | null;
+}
+
+/** True when two alerts would watch the same trip at the same price. Dates may come back as timestamps. */
+export function isSameAlert(a: AlertTrip, b: AlertTrip): boolean {
+  const key = (alert: AlertTrip) => JSON.stringify([
+    alert.origin, alert.destination, Number(alert.max_price), alert.flexibility ?? null, alert.trip_days ?? null,
+    alert.custom_date_start?.slice(0, 10) ?? null, alert.custom_date_end?.slice(0, 10) ?? null,
+  ]);
+  return key(a) === key(b);
+}
+
 const FLEXIBILITIES = ['anytime', 'spring', 'summer', 'fall', 'winter', 'custom'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 

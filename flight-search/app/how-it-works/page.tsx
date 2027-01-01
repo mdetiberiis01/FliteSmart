@@ -26,7 +26,7 @@ const SECTIONS = [
   },
   {
     title: 'Filters & Sort',
-    desc: 'Narrow results by stops, departure and arrival time window, max price, max duration, and airline. The max duration slider\'s minimum is pinned to the shortest flight in your results so you can\'t accidentally filter everything out. Departure and arrival windows are linked the same way. Sort by cheapest, best deal, quickest, soonest or fewest stops.',
+    desc: 'Narrow results by stops, departure and arrival time window, max price, max duration, and airline. The max duration slider\'s minimum is pinned to the shortest flight in your results so you can\'t accidentally filter everything out. Sort by cheapest, best deal, quickest, soonest or fewest stops.',
   },
   {
     title: '12-Month Price History',

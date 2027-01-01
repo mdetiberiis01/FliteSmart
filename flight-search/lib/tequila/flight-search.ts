@@ -1,4 +1,4 @@
-import { FlightResult, ProviderReply } from '../serpapi/flight-search';
+import { cheapestFirst, FlightResult, ProviderReply } from '../serpapi/flight-search';
 import { legTimes, minutesToIsoDuration, parseLocalTime } from '../search/clock';
 import { providerFetch } from '../search/provider-fetch';
 
@@ -87,7 +87,7 @@ export async function searchFlightsTequila(
           bookingUrl: item.deep_link as string | undefined,
         };
       })
-      .sort((a, b) => (a.price + a.stops * 60) - (b.price + b.stops * 60));
+      .sort(cheapestFirst);
 
     return { flights, pricePoints: [] };
   } catch (err) {

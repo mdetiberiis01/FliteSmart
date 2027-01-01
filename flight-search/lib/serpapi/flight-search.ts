@@ -29,6 +29,11 @@ export interface ProviderReply {
   failed?: boolean;
 }
 
+/** The lowest price, then the fewest stops. */
+export function cheapestFirst(a: FlightResult, b: FlightResult): number {
+  return a.price - b.price || a.stops - b.stops;
+}
+
 // Maps our cabin class names to SerpAPI travel_class values
 const SERPAPI_CABIN: Record<string, string> = {
   economy: '1',
@@ -36,12 +41,6 @@ const SERPAPI_CABIN: Record<string, string> = {
   business: '3',
   first: '4',
 };
-
-function shiftDate(date: string, days: number): string {
-  const d = new Date(date + 'T00:00:00');
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
-}
 
 interface Lookup {
   origin: string;
@@ -134,8 +133,7 @@ export async function searchFlights(
   departureDate: string,
   returnDate?: string,
   cabinClass = 'economy',
-  reuseSeconds = SEARCH_REUSE_SECONDS,
-  exactDate = false
+  reuseSeconds = SEARCH_REUSE_SECONDS
 ): Promise<ProviderReply> {
   if (!SERPAPI_KEY) {
     console.error('[serpapi] SERPAPI_KEY is not set — no live flight data will be returned');
@@ -143,37 +141,20 @@ export async function searchFlights(
   }
 
   try {
-    // If the date has no indexed flights, try once more two days later, unless only that date will do.
-    let data: SerpApiFlightsResponse = {};
-    let searchedReturn = returnDate;
-    let searchedDeparture = departureDate;
-    for (const offset of exactDate ? [0] : [0, 2]) {
-      searchedDeparture = shiftDate(departureDate, offset);
-      searchedReturn = returnDate ? shiftDate(returnDate, offset) : undefined;
-      data = await fetchFlights(
-        { origin, destination, departureDate: searchedDeparture, returnDate: searchedReturn, cabinClass },
-        reuseSeconds
-      );
-      if (itinerariesOf(data).length > 0) break;
-    }
+    const data = await fetchFlights({ origin, destination, departureDate, returnDate, cabinClass }, reuseSeconds);
 
     const flights: FlightResult[] = itinerariesOf(data)
       .map((it) => ({
         ...toLeg(it),
         price: it.price,
-        departureDate: parseLocalTime(it.flights?.[0]?.departure_airport?.time).date ?? searchedDeparture,
-        returnDate: searchedReturn,
+        departureDate: parseLocalTime(it.flights?.[0]?.departure_airport?.time).date ?? departureDate,
+        returnDate,
         departureToken: it.departure_token,
         bookingUrl: data.search_metadata?.google_flights_url,
         bookingToken: it.booking_token,
         seenAt: data.search_metadata?.created_at,
       }))
-      .sort((a, b) => {
-        // Prefer fewer stops; only break ties on price (with a $60/stop penalty)
-        const aEff = a.price + a.stops * 60;
-        const bEff = b.price + b.stops * 60;
-        return aEff - bEff;
-      });
+      .sort(cheapestFirst);
 
     // Google's price history timestamps are in seconds.
     const pricePoints: PricePoint[] = (data.price_insights?.price_history ?? []).map(([seconds, price]) => ({

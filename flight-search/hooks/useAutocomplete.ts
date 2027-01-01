@@ -13,39 +13,27 @@ export interface AutocompleteItem {
   score: number;
 }
 
+async function fetchPlaces(q: string, type: string, signal?: AbortSignal): Promise<AutocompleteItem[]> {
+  const res = await fetch(`/api/autocomplete?q=${encodeURIComponent(q)}&type=${type}`, { signal });
+  if (!res.ok) throw new Error('Autocomplete failed');
+  return res.json();
+}
+
 export function useAutocomplete(type: 'origin' | 'destination' = 'origin') {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<AutocompleteItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  // Kept with the text they answer, because they arrive after more has been typed.
+  const [answer, setAnswer] = useState<{ query: string; items: AutocompleteItem[] }>({ query: '', items: [] });
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const search = useCallback(async (q: string) => {
-    if (q.length < 2) {
-      setResults([]);
-      return;
-    }
+    if (q.trim().length < 2) return;
 
-    if (abortRef.current) abortRef.current.abort();
-    abortRef.current = new AbortController();
-
-    setIsLoading(true);
-    try {
-      const res = await fetch(
-        `/api/autocomplete?q=${encodeURIComponent(q)}&type=${type}`,
-        { signal: abortRef.current.signal }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setResults(data);
-      }
-    } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
-        setResults([]);
-      }
-    } finally {
-      setIsLoading(false);
-    }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const items = await fetchPlaces(q, type, controller.signal).catch(() => []);
+    if (!controller.signal.aborted) setAnswer({ query: q, items });
   }, [type]);
 
   useEffect(() => {
@@ -56,5 +44,7 @@ export function useAutocomplete(type: 'origin' | 'destination' = 'origin') {
     };
   }, [query, search]);
 
-  return { query, setQuery, results, isLoading };
+  const isLoading = query.trim().length >= 2 && answer.query !== query;
+  const lookUp = (q: string) => fetchPlaces(q, type).catch(() => []);
+  return { query, setQuery, results: isLoading ? [] : answer.items, isLoading, lookUp };
 }

@@ -36,13 +36,14 @@ function AddAlertContent() {
     async function load() {
       const u = await getUser();
       if (!u) {
-        router.push('/login');
+        // Come back to the same filled-in form
+        router.replace(`/login?${new URLSearchParams({ next: `/account/add-alert?${searchParams}` })}`);
         return;
       }
       setUser(u);
     }
     load();
-  }, [router]);
+  }, [router, searchParams]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
