@@ -15,6 +15,20 @@ export const BOOKABLE_DAYS = 330;
 /** Region or "anywhere": 6 dates for each of 6 destinations, 36 lookups at most. */
 export const MAX_DATES_PER_REGION_DESTINATION = 6;
 
+/**
+ * Hotels: one lookup prices every hotel in a city for one pair of dates. 12 dates cover each
+ * month of a year, or every week of a season.
+ */
+export const MAX_HOTEL_DATES_SINGLE = 12;
+export const MAX_HOTEL_DATES_PER_REGION_DESTINATION = 3;
+
+/**
+ * Flight + hotel needs two lookups a date, so it checks fewer dates than a flight search: 24
+ * lookups for one destination and 36 for a region, no more than the largest flight search.
+ */
+export const MAX_COMBO_DATES_SINGLE = 12;
+export const MAX_COMBO_DATES_PER_REGION_DESTINATION = 3;
+
 /** Each daily alert check looks at a few dates, and moves on to the next few tomorrow. */
 export const ALERT_DATES_PER_DAY_SINGLE = 3;
 export const ALERT_DATES_PER_DAY_REGION = 1;

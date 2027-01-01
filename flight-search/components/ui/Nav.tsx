@@ -13,7 +13,7 @@ interface NavProps {
 }
 
 const MAIN_LINKS = [
-  { key: 'flights', label: 'Flights', href: '/' },
+  { key: 'flights', label: 'Search', href: '/' },
   { key: 'alerts', label: 'Price alerts', href: '/alerts' },
   { key: 'how-it-works', label: 'How it works', href: '/how-it-works' },
 ] as const;

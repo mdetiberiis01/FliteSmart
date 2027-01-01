@@ -1,4 +1,10 @@
+/** What to look for. Flights when it is left out. */
+export type SearchMode = 'flights' | 'hotels' | 'combo';
+
 export interface SearchParams {
+  mode?: SearchMode;
+  /** Only hotels with at least this many stars. 0 or nothing allows any hotel. */
+  hotelStars?: number;
   origin: string;
   originName?: string;
   destination: string;

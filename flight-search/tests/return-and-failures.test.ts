@@ -105,9 +105,9 @@ describe('when a provider fails', () => {
     return text.trim().split('\n\n').map((e) => JSON.parse(e.slice(6)));
   }
 
-  it('says fares are unavailable instead of "no flights"', async () => {
+  it('says prices are unavailable instead of "no flights"', async () => {
     serve(() => json({ error: 'out of searches' }, 429));
-    expect(await stream()).toEqual([{ error: expect.stringContaining("can't get live fares") }]);
+    expect(await stream()).toEqual([{ error: expect.stringContaining("can't get live prices") }]);
   });
 
   it('still ends normally when there really are no flights', async () => {

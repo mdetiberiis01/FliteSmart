@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { SearchParams } from '@/types/search';
-import { DateFlexibilityPicker, flexibilityLabel } from './DateFlexibilityPicker';
+import { DateFlexibilityPicker, DateVerb, flexibilityLabel } from './DateFlexibilityPicker';
 
 /** Phones, held either way. A calendar needs more height than a menu under the field would have. */
 const PHONE = '(max-width: 639px), (max-height: 500px)';
@@ -30,17 +30,18 @@ interface Props {
   customEnd?: string;
   oneDate: boolean;
   onOneDateChange?: (oneDate: boolean) => void;
+  verb?: DateVerb;
   onChange: (flexibility: SearchParams['flexibility'], start?: string, end?: string) => void;
 }
 
-/** The "Leave" field: a sheet from the bottom of the screen on phones, and a menu elsewhere. */
-export function DatesMenu({ open, onOpenChange, triggerClassName, flexibility, customStart, customEnd, oneDate, onOneDateChange, onChange }: Props) {
+/** The "Leave" or "Check in" field: a sheet from the bottom of the screen on phones, and a menu elsewhere. */
+export function DatesMenu({ open, onOpenChange, triggerClassName, flexibility, customStart, customEnd, oneDate, onOneDateChange, verb = 'leave', onChange }: Props) {
   const isPhone = useIsPhone();
   const custom = flexibility === 'custom';
 
   const trigger = (
     <span className="min-w-0">
-      <span className="search-label">Leave</span>
+      <span className="search-label">{verb === 'leave' ? 'Leave' : 'Check in'}</span>
       <span className="block text-[15px] font-medium text-slate-900 truncate">{flexibilityLabel(flexibility, customStart, customEnd)}</span>
     </span>
   );
@@ -51,6 +52,7 @@ export function DatesMenu({ open, onOpenChange, triggerClassName, flexibility, c
       customEnd={customEnd}
       oneDate={oneDate}
       onOneDateChange={onOneDateChange}
+      verb={verb}
       onChange={(value, start, end) => {
         onChange(value, start, end);
         if (value !== 'custom') onOpenChange(false);
@@ -71,7 +73,7 @@ export function DatesMenu({ open, onOpenChange, triggerClassName, flexibility, c
           aria-describedby={undefined}
           className="top-auto bottom-0 left-0 translate-x-0 translate-y-0 max-w-none sm:max-w-none max-h-[92dvh] flex flex-col gap-0 p-0 rounded-b-none rounded-t-2xl"
         >
-          <DialogTitle className="px-4 pt-4 pb-3 text-base">When do you want to leave?</DialogTitle>
+          <DialogTitle className="px-4 pt-4 pb-3 text-base">When do you want to {verb}?</DialogTitle>
           <div className="overflow-y-auto overscroll-contain px-4 pb-4 [&_legend]:sr-only">{picker}</div>
           {done && <div className="border-t border-slate-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{done}</div>}
         </DialogContent>

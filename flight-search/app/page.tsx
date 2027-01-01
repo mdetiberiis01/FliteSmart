@@ -19,7 +19,7 @@ const REASONS = [
   },
   {
     title: 'Let the dates move',
-    text: 'Search a season or the whole year. We check dates across it and show the cheapest we find each month.',
+    text: 'Search a season or the whole year. We check flight and hotel prices across it and show the cheapest we find each month.',
   },
   {
     title: 'Start without a destination',
@@ -55,9 +55,13 @@ export default function Home() {
       hook.updateField('destination', dest.destination);
       hook.updateField('destinationLabel', dest.city);
       setNeedsOrigin(true);
-      const input = document.querySelector<HTMLInputElement>('form[aria-label="Search flights"] input');
-      input?.scrollIntoView({ block: 'center' });
-      input?.focus({ preventScroll: true });
+      hook.updateField('mode', 'flights');
+      // Waits for the field, which a hotel search doesn't show.
+      requestAnimationFrame(() => {
+        const input = document.querySelector<HTMLInputElement>('form[aria-label="Search flights"] input');
+        input?.scrollIntoView({ block: 'center' });
+        input?.focus({ preventScroll: true });
+      });
       return;
     }
 
@@ -80,7 +84,7 @@ export default function Home() {
       <main className="flex-1">
         <Hero>
           <SearchForm hook={hook} />
-          {needsOrigin && !hook.form.origin && (
+          {needsOrigin && !hook.form.origin && hook.form.mode !== 'hotels' && (
             <p role="status" className="mt-2 text-sm font-medium text-slate-700">Now add where you’re flying from.</p>
           )}
         </Hero>
