@@ -176,3 +176,36 @@ it('prices homepage cards from Aviasales first, and pays only for the rest', asy
   expect(paid).toHaveLength(9);
   expect(saveRouteFares.mock.calls[0][0]).toHaveLength(9);
 });
+
+describe('homepage cards before an airport is chosen', () => {
+  async function open(headers: Record<string, string> = {}) {
+    const { GET } = await import('@/app/api/trending-flights/route');
+    const { NextRequest } = await import('next/server');
+    return (await GET(new NextRequest('http://x/api/trending-flights', { headers }))).json();
+  }
+  const california = { 'x-vercel-ip-latitude': '37.87', 'x-vercel-ip-longitude': '-122.27' };
+
+  it('shows free fares with their dates and never pays for one', async () => {
+    serve(['LHR', 'CDG', 'BCN', 'NRT'].map((to) => offer('2027-02-20', { to })));
+    const { originName, destinations } = await open();
+    expect(originName).toBe('New York');
+    expect(destinations.map((d: { city: string }) => d.city)).toEqual(['Tokyo', 'Paris', 'Barcelona', 'London']);
+    expect(destinations[0]).toMatchObject({ origin: 'JFK', price: 300, departureDate: '2027-02-20', returnDate: '2027-02-27' });
+    expect(paid).toEqual([]);
+  });
+
+  it('starts from the nearest big airport, and falls back to New York when it has too few fares', async () => {
+    serve(['LHR', 'CDG', 'BCN'].map((to) => offer('2027-02-20', { to })));
+    const { originName, destinations } = await open(california);
+    expect(free[0].searchParams.get('origin')).toBe('SFO');
+    expect(originName).toBe('New York');
+    expect(destinations).toHaveLength(3);
+    expect(paid).toEqual([]);
+  });
+
+  it('pays for nothing when there are no free fares', async () => {
+    serve('down');
+    expect((await open()).destinations).toEqual([]);
+    expect(paid).toEqual([]);
+  });
+});

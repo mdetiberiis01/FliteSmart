@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { findAviasalesFares } from '@/lib/aviasales/flight-search';
-import { searchFlights } from '@/lib/serpapi/flight-search';
+import { searchFlights, type FlightResult } from '@/lib/serpapi/flight-search';
 import { isMockMode } from '@/lib/search/orchestrator';
 import { FoundFare, saveRouteFares } from '@/lib/supabase/route-fares';
 import { TRENDING_REUSE_SECONDS } from '@/lib/search/search-budget';
+import { DEFAULT_ORIGIN, guessOrigin } from '@/lib/geo/guess-origin';
+import { getAirportInfo } from '@/lib/geo/airport-lookup';
 import type { PhotoCity } from '@/lib/city-photos';
 import type { FlightSegment } from '@/types/search';
 
 export interface TrendingFlight {
   city: string;
   country: string;
+  origin?: string; // airport the fare leaves from
   destination: string;
   destinationCode?: string; // airport the fare is for
   price: number;
@@ -64,17 +67,79 @@ function buildMockTrending(): TrendingFlight[] {
   });
 }
 
+function toCard(origin: string, dest: (typeof POPULAR_DESTINATIONS)[number], fare: FlightResult): TrendingFlight {
+  return {
+    city: dest.city,
+    country: dest.country,
+    origin,
+    destination: dest.city,
+    destinationCode: dest.iata,
+    price: fare.price,
+    tag: dest.tag,
+    bookingUrl: fare.bookingUrl,
+    segments: fare.segments,
+    aviasalesTicket: fare.aviasalesTicket,
+    departureDate: fare.departureDate,
+    returnDate: fare.returnDate,
+  };
+}
+
 // In-process cache: keyed by origin IATA, expires after 1 hour
 const cache = new Map<string, { ts: number; destinations: TrendingFlight[] }>();
 const CACHE_TTL = 60 * 60 * 1000;
 
+const MIN_CARDS = 3; // the homepage shows plain cards when there are fewer fares than this
+
+/** A month (YYYY-MM) and the one after it. */
+function withNextMonth(month: string): string[] {
+  const [year, m] = month.split('-').map(Number);
+  return [month, new Date(Date.UTC(year, m, 1)).toISOString().slice(0, 7)];
+}
+
+/**
+ * Fares for a visitor who hasn't said where they fly from. Uses Aviasales only, which is
+ * free, because this runs on every first visit. Cities keep their usual order.
+ */
+async function findFreeFares(origin: string): Promise<TrendingFlight[]> {
+  const key = `free:${origin}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.ts < CACHE_TTL) return hit.destinations;
+
+  const earliest = addDays(new Date(), 3);
+  const fares = await Promise.all(
+    POPULAR_DESTINATIONS.filter((dest) => dest.iata !== origin).map(async (dest) => {
+      const target = addDays(new Date(), (DEST_WEEKS_OUT[dest.iata] ?? 6) * 7).slice(0, 7);
+      for (const month of withNextMonth(target)) {
+        const best = (await findAviasalesFares(origin, dest.iata, month, 7))
+          .filter((f) => f.departureDate >= earliest)
+          .sort((a, b) => a.price - b.price)[0];
+        if (best) return toCard(origin, dest, best);
+      }
+      return null;
+    })
+  );
+  const destinations = fares.filter((fare) => fare !== null).slice(0, 6);
+  if (destinations.length >= MIN_CARDS) cache.set(key, { ts: Date.now(), destinations });
+  return destinations;
+}
+
+async function respondWithGuess(request: NextRequest) {
+  let origin = guessOrigin(request.headers);
+  let destinations = await findFreeFares(origin);
+  if (destinations.length < MIN_CARDS && origin !== DEFAULT_ORIGIN) {
+    origin = DEFAULT_ORIGIN;
+    destinations = await findFreeFares(origin);
+  }
+  return NextResponse.json({ originName: getAirportInfo(origin).city, destinations });
+}
+
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.searchParams.get('origin')?.toUpperCase();
-  if (!origin) return NextResponse.json({ destinations: [] });
-
   if (isMockMode()) {
-    return NextResponse.json({ destinations: buildMockTrending() });
+    return NextResponse.json({ originName: getAirportInfo(origin ?? DEFAULT_ORIGIN).city, destinations: buildMockTrending() });
   }
+
+  if (!origin) return respondWithGuess(request);
 
   const hit = cache.get(origin);
   if (hit && Date.now() - hit.ts < CACHE_TTL) {
@@ -103,19 +168,7 @@ export async function GET(request: NextRequest) {
 
       if (!best) return null;
       if (fromGoogle) found.push({ ...best, origin, destination: dest.iata });
-      return {
-        city: dest.city,
-        country: dest.country,
-        destination: dest.city,
-        destinationCode: dest.iata,
-        price: best.price,
-        tag: dest.tag,
-        bookingUrl: best.bookingUrl,
-        segments: best.segments,
-        aviasalesTicket: best.aviasalesTicket,
-        departureDate: best.departureDate,
-        returnDate: best.returnDate,
-      } as TrendingFlight;
+      return toCard(origin, dest, best);
     })
   );
 

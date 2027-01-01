@@ -36,6 +36,20 @@ export default function Home() {
   const [needsOrigin, setNeedsOrigin] = useState(false);
 
   function handleTrendingSelect(dest: TrendingDest) {
+    // Go straight to this exact fare
+    if (dest.origin && (dest.bookingUrl || dest.aviasalesTicket)) {
+      const { main } = getBookingLinks({
+        origin: dest.origin,
+        destination: dest.destinationCode ?? '',
+        departureDate: dest.departureDate ?? '',
+        returnDate: dest.returnDate,
+        segments: dest.segments,
+        aviasalesTicket: dest.aviasalesTicket,
+      }, 'economy', 1, 'home');
+      window.open(main.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
     const origin = hook.form.origin;
     if (!origin) {
       hook.updateField('destination', dest.destination);
@@ -44,20 +58,6 @@ export default function Home() {
       const input = document.querySelector<HTMLInputElement>('form[aria-label="Search flights"] input');
       input?.scrollIntoView({ block: 'center' });
       input?.focus({ preventScroll: true });
-      return;
-    }
-
-    // Go straight to this exact fare
-    if (dest.bookingUrl || dest.aviasalesTicket) {
-      const { main } = getBookingLinks({
-        origin,
-        destination: dest.destinationCode ?? '',
-        departureDate: dest.departureDate ?? '',
-        returnDate: dest.returnDate,
-        segments: dest.segments,
-        aviasalesTicket: dest.aviasalesTicket,
-      }, 'economy', 1, 'home');
-      window.open(main.url, '_blank', 'noopener,noreferrer');
       return;
     }
 

@@ -43,7 +43,7 @@ export function CitySlideshow({ city, tick, playing }: Props) {
         />
       ))}
       {shown && (
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 pb-2 text-[13px] leading-4 font-medium text-white">
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 z-20 truncate bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 pb-2 text-[13px] leading-4 font-medium text-white">
           {shown.name}
         </span>
       )}
