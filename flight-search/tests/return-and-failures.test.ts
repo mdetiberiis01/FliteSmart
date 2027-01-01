@@ -172,5 +172,5 @@ describe('when a provider fails', () => {
 it('reads price history dates in seconds', async () => {
   serve(() => json({ best_flights: [itinerary()], price_insights: { price_history: [[1691013600, 575]] } }));
   const { searchFlights } = await import('@/lib/serpapi/flight-search');
-  expect((await searchFlights('JFK', 'LHR', '2027-03-02')).pricePoints).toEqual([{ month: '2023-08', price: 575 }]);
+  expect((await searchFlights('JFK', 'LHR', '2027-03-02')).pricePoints).toEqual([{ month: '2023-08', date: '2023-08-02', price: 575 }]);
 });

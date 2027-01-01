@@ -34,9 +34,14 @@ function addDays(date: string, days: number): string {
  * True if the price was found today or yesterday (UTC), so it is under two days old. The API
  * also returns prices up to a week old, and those were often 30% or more too low.
  */
-function isFresh(link: URL, now: Date): boolean {
+function isFresh(foundOn: string | undefined, now: Date): foundOn is string {
+  return foundOn !== undefined && foundOn >= addDays(now.toISOString().slice(0, 10), -1);
+}
+
+/** The day (UTC) someone's search found this price. */
+function dayFound(link: URL): string | undefined {
   const [, day, month, year] = /^(\d{2})(\d{2})(\d{4})$/.exec(link.searchParams.get('search_date') ?? '') ?? [];
-  return Boolean(year) && `${year}-${month}-${day}` >= addDays(now.toISOString().slice(0, 10), -1);
+  return year && `${year}-${month}-${day}`;
 }
 
 function toLeg(leg: TicketLeg, stops: number, airlineCode: string): FlightLeg {
@@ -57,7 +62,8 @@ function toFlight(offer: Offer, origin: string, destination: string, tripDays: n
   const link = new URL(offer.link, 'https://www.aviasales.com');
   const ticket = link.searchParams.get('t') ?? '';
   const legs = readTicket(ticket);
-  if (!legs || !isFresh(link, now)) return null;
+  const foundOn = dayFound(link);
+  if (!legs || !isFresh(foundOn, now)) return null;
 
   const departureDate = offer.departure_at.slice(0, 10);
   const returnDate = tripDays === undefined ? undefined : addDays(departureDate, tripDays);
@@ -72,6 +78,7 @@ function toFlight(offer: Offer, origin: string, destination: string, tripDays: n
     // The API doesn't name the airline that flies back.
     returnLeg: legs.inbound && toLeg(legs.inbound, offer.return_transfers ?? 0, ''),
     aviasalesTicket: ticket,
+    foundOn,
     origin,
     destination,
   };

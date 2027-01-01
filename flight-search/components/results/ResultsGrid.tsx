@@ -178,7 +178,7 @@ export function ResultsGrid({ results, isLoading, cabinClass = 'economy', travel
 
         <p className="mt-4 text-[13px] leading-5 text-slate-600">
           {hasBookingPartner() && 'We may earn a commission when you book on Aviasales. It doesn’t change the order of results. '}
-          Prices can change before you book. Deal ratings compare each fare with the lowest price we’ve seen on that route in the last 12 months. Fares from Aviasales were seen today or yesterday and aren’t rated.
+          Prices can change before you book. Deal ratings compare each fare with the lowest price Google Flights has shown for the same trip in about the last 60 days. Fares from Aviasales were seen today or yesterday and aren’t rated.
         </p>
       </div>
     </div>

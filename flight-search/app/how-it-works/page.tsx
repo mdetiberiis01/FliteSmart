@@ -37,12 +37,12 @@ const SECTIONS = [
     desc: 'Narrow results by stops, departure and arrival time window, max price, max duration, and airline. The max duration slider\'s minimum is pinned to the shortest flight in your results so you can\'t accidentally filter everything out. Sort by cheapest, best deal, quickest, soonest or fewest stops.',
   },
   {
-    title: '12-Month Price History',
-    desc: 'Open Price history on a result to see the past year of prices. You can see whether today\'s price is a seasonal low, a spike, or just average, without having to remember what you paid last time.',
+    title: 'Price History',
+    desc: 'Open Price history on a result to see what the same trip has cost on each of about the last 60 days. You can see whether today\'s price is a low, a spike, or just average.',
   },
   {
     title: 'Deal Ratings',
-    desc: 'We compare each price to its 12-month low, then label it Great deal, Good deal, Fair price or Higher than usual. A fare that matches the lowest price of the year is marked 12-month low. Fares from Aviasales have no rating, because the history comes from Google Flights.',
+    desc: 'We compare each price to the lowest one in its price history, then label it Great deal, Good deal, Fair price or Higher than usual. A fare that matches that price is marked Recent low. Fares from Aviasales have no rating, because the history comes from Google Flights.',
   },
   hasBookingPartner()
     ? {

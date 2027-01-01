@@ -14,11 +14,11 @@ export const viewport: Viewport = { themeColor: '#2440e6' };
 export const metadata: Metadata = {
   title: 'FliteSmart — Find Flexible Flight Deals',
   description:
-    'Search flights with flexible dates and see 12-month price history so you know when you\'re getting a real deal. No booking fees.',
+    'Search flights and hotels with flexible dates, and see how each fare compares with recent prices. No booking fees.',
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || SITE_URL),
   openGraph: {
     title: 'FliteSmart — Find Flexible Flight Deals',
-    description: 'Flexible date search, real price history, and deal ratings. Compare prices from 750+ airlines with no booking fees.',
+    description: 'Flexible date search, real price history, and deal ratings. No booking fees.',
     type: 'website',
     images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'FliteSmart' }],
   },

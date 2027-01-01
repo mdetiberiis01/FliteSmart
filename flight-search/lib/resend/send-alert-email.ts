@@ -1,14 +1,10 @@
 import { Resend } from 'resend';
+import { escapeHtml } from '@/lib/utils/escape-html';
 import { pauseLinks } from '@/lib/alerts/pause-link';
 import type { AlertDecision } from '@/lib/alerts/rules';
 import type { PriceAlert } from '@/lib/supabase/alerts';
 import type { SearchResult } from '@/types/search';
 import { getBookingLinks } from '../booking/booking-link';
-
-/** Names and links come from people and flight providers, so they must not be read as HTML. */
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
 
 /** Resend reports a refused email in its reply instead of throwing. */
 async function send(email: Parameters<Resend['emails']['send']>[0]) {
@@ -159,7 +155,7 @@ function buildFlightCard(result: SearchResult, originName: string, isReturn = fa
         <td style="padding:14px 16px 12px 16px;">
 
           <!-- Label row -->
-          <p style="margin:0 0 8px 0;font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:0.06em;">
+          <p style="margin:0 0 8px 0;font-size:11px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.06em;">
             ${label}${dateStr ? ' &middot; ' + fmtDate(dateStr) : ''}
           </p>
 
@@ -172,7 +168,7 @@ function buildFlightCard(result: SearchResult, originName: string, isReturn = fa
                   ${fromCity} &rarr; ${toCity}
                 </p>
                 <!-- Airport codes -->
-                <p style="margin:2px 0 0 0;font-size:12px;color:#94a3b8;">
+                <p style="margin:2px 0 0 0;font-size:12px;color:#64748b;">
                   ${fromCode} &rarr; ${toCode}
                 </p>
                 <!-- Times -->
@@ -181,7 +177,7 @@ function buildFlightCard(result: SearchResult, originName: string, isReturn = fa
               <!-- Duration + stops (right-aligned, fixed width) -->
               <td style="vertical-align:top;text-align:right;padding-left:20px;white-space:nowrap;width:80px;">
                 <p style="margin:0;font-size:14px;font-weight:700;color:#0f172a;">${leg ? fmtDuration(leg.duration) : ''}</p>
-                <p style="margin:4px 0 0 0;font-size:12px;color:#94a3b8;">${leg ? stopsLabel(leg.stops, leg.layovers) : ''}</p>
+                <p style="margin:4px 0 0 0;font-size:12px;color:#64748b;">${leg ? stopsLabel(leg.stops, leg.layovers) : ''}</p>
               </td>
             </tr>
           </table>
@@ -213,21 +209,21 @@ function buildAlertEmailHtml(
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
-<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f1f5f9;padding:32px 16px;">
+<body style="margin:0;padding:0;background:#e9edff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#e9edff;padding:32px 16px;">
     <tr><td align="center">
       <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:520px;">
 
         <!-- Logo -->
         <tr><td align="center" style="padding-bottom:20px;">
-          <span style="font-size:18px;font-weight:700;color:#0f172a;letter-spacing:-0.5px;">&#9992; FliteSmart</span>
+          <span style="font-size:18px;font-weight:700;color:#2440e6;letter-spacing:-0.5px;">FliteSmart</span>
         </td></tr>
 
         <!-- Card -->
         <tr><td style="background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;">
 
           <!-- Header bar -->
-          <div style="background:${isDeal ? '#0077b6' : '#0f172a'};padding:18px 24px;">
+          <div style="background:${isDeal ? '#2440e6' : '#0d1a5c'};padding:18px 24px;">
             <div style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.7);margin-bottom:4px;">
               ${isDeal ? 'Deal alert' : 'Price alert'}
             </div>
@@ -242,7 +238,7 @@ function buildAlertEmailHtml(
             <!-- Price row -->
             <div style="display:flex;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:8px;">
               <span style="font-size:36px;font-weight:800;color:#0f172a;letter-spacing:-1px;">$${result.price.toLocaleString()}</span>
-              <span style="font-size:13px;color:#94a3b8;">per person · ${hasReturn ? 'roundtrip' : 'one-way'}</span>
+              <span style="font-size:13px;color:#64748b;">per person · ${hasReturn ? 'roundtrip' : 'one-way'}</span>
             </div>
 
             <p style="margin:0 0 20px;font-size:14px;color:#475569;">${reason}</p>
@@ -254,49 +250,49 @@ function buildAlertEmailHtml(
             <!-- Details table -->
             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:16px 0 20px;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;padding:12px 0;">
               <tr>
-                <td style="padding:5px 0;font-size:13px;color:#94a3b8;width:50%;">Airline</td>
+                <td style="padding:5px 0;font-size:13px;color:#64748b;width:50%;">Airline</td>
                 <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0f172a;">${result.airline}</td>
               </tr>
               ${result.avg12m ? `
               <tr>
-                <td style="padding:5px 0;font-size:13px;color:#94a3b8;">12-month avg</td>
+                <td style="padding:5px 0;font-size:13px;color:#64748b;">Recent average</td>
                 <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0f172a;">$${Math.round(result.avg12m).toLocaleString()}</td>
               </tr>` : ''}
               ${result.historicalLow ? `
               <tr>
-                <td style="padding:5px 0;font-size:13px;color:#94a3b8;">Historical low</td>
+                <td style="padding:5px 0;font-size:13px;color:#64748b;">Recent low</td>
                 <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0f172a;">$${Math.round(result.historicalLow).toLocaleString()}</td>
               </tr>` : ''}
               ${result.departureDate ? `
               <tr>
-                <td style="padding:5px 0;font-size:13px;color:#94a3b8;">Departure</td>
+                <td style="padding:5px 0;font-size:13px;color:#64748b;">Departure</td>
                 <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0f172a;">${fmtDate(result.departureDate)}</td>
               </tr>` : ''}
               ${result.returnDate ? `
               <tr>
-                <td style="padding:5px 0;font-size:13px;color:#94a3b8;">Return</td>
+                <td style="padding:5px 0;font-size:13px;color:#64748b;">Return</td>
                 <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0f172a;">${fmtDate(result.returnDate)}</td>
               </tr>` : ''}
             </table>
 
             <!-- CTA -->
             <a href="${href(main)}"
-               style="display:block;text-align:center;background:#0077b6;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 24px;border-radius:12px;margin-bottom:12px;">
+               style="display:block;text-align:center;background:#2440e6;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 24px;border-radius:12px;margin-bottom:12px;">
               View on ${main.siteName} →
             </a>
             ${compare ? `<a href="${href(compare)}"
-               style="display:block;text-align:center;color:#0077b6;font-size:13px;padding:4px;">
+               style="display:block;text-align:center;color:#2440e6;font-size:13px;padding:4px;">
               Compare on ${compare.siteName}
             </a>` : ''}
             ${compare || main.isPartner ? `<p style="margin:0 0 12px;text-align:center;font-size:12px;color:#64748b;">
               We may earn a commission if you book on Aviasales.
             </p>` : ''}
             <a href="${APP_URL}/account/alerts"
-               style="display:block;text-align:center;color:#94a3b8;text-decoration:none;font-size:12px;padding:4px;">
+               style="display:block;text-align:center;color:#64748b;text-decoration:none;font-size:12px;padding:4px;">
               Manage your alerts
             </a>
             ${pauseUrl ? `<a href="${escapeHtml(pauseUrl)}"
-               style="display:block;text-align:center;color:#94a3b8;text-decoration:none;font-size:12px;padding:4px;">
+               style="display:block;text-align:center;color:#64748b;text-decoration:none;font-size:12px;padding:4px;">
               Pause this alert
             </a>` : ''}
 
@@ -305,7 +301,7 @@ function buildAlertEmailHtml(
 
         <!-- Footer -->
         <tr><td align="center" style="padding-top:20px;">
-          <p style="font-size:11px;color:#94a3b8;margin:0;">© ${year} FliteSmart · Not affiliated with any airline · Prices may vary</p>
+          <p style="font-size:11px;color:#64748b;margin:0;">© ${year} FliteSmart · Not affiliated with any airline · Prices may vary</p>
         </td></tr>
 
       </table>
@@ -323,13 +319,13 @@ export async function sendConfirmationEmail(to: string, confirmationUrl: string)
     html: `
       <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #111; padding: 32px 24px;">
         <div style="margin-bottom: 32px;">
-          <span style="font-size: 18px; font-weight: 700; letter-spacing: -0.5px;">✈ FliteSmart</span>
+          <span style="font-size: 18px; font-weight: 700; letter-spacing: -0.5px; color: #2440e6;">FliteSmart</span>
         </div>
         <h1 style="font-size: 22px; font-weight: 700; margin: 0 0 12px;">Confirm your email address</h1>
         <p style="color: #555; font-size: 15px; line-height: 1.6; margin: 0 0 28px;">
           Thanks for signing up for FliteSmart. To finish creating your account, please confirm your email address by clicking the button below.
         </p>
-        <a href="${confirmationUrl}" style="display: inline-block; padding: 14px 28px; background: #111; color: #fff; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 15px; margin-bottom: 32px;">
+        <a href="${confirmationUrl}" style="display: inline-block; padding: 14px 28px; background: #2440e6; color: #fff; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 15px; margin-bottom: 32px;">
           Confirm my email
         </a>
         <hr style="border: none; border-top: 1px solid #eee; margin: 0 0 24px;" />

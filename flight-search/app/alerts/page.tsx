@@ -2,6 +2,7 @@
 
 import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Mail } from 'lucide-react';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
@@ -278,6 +279,9 @@ function AlertsContent() {
                           <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" className="field" />
                         </div>
                         {authError && <p className="text-sm font-medium text-red-700">{authError}</p>}
+                        <p className="text-[13px] leading-5 text-slate-600">
+                          By creating an account you agree to our <Link href="/terms" target="_blank" className="link">terms</Link>. Our <Link href="/privacy" target="_blank" className="link">privacy page</Link> says what we collect.
+                        </p>
                         <button
                           type="submit"
                           disabled={authStatus === 'submitting'}

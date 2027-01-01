@@ -16,6 +16,7 @@ vi.mock('@/lib/supabase/alerts', () => ({
   recordSeenPrice: vi.fn(),
 }));
 vi.mock('@/lib/search/orchestrator', () => ({ orchestrateSearch: mocks.orchestrateSearch }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('resend', () => ({ Resend: class { emails = { send: mocks.send }; } }));
 
 const alert = (id: string, extra = {}) => ({

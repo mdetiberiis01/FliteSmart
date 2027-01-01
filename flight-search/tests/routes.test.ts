@@ -25,6 +25,7 @@ vi.mock('@supabase/supabase-js', () => ({
     },
   }),
 }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/supabase/alerts', () => ({ getActiveAlerts: mocks.getActiveAlerts, claimCheck: async () => true, recordSeenPrice: vi.fn(), markAlerted: vi.fn(), saveAlert: vi.fn() }));
 vi.mock('@/lib/search/orchestrator', () => ({ orchestrateSearch: mocks.orchestrateSearch, isMockMode: () => false }));
 vi.mock('@/lib/resend/send-alert-email', () => ({ sendAlertEmail: vi.fn() }));
