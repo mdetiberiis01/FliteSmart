@@ -11,24 +11,28 @@ const SUGGESTIONS: PlaceOption[] = [
   ['South America', 'South America'],
 ].map(([value, label, detail]) => ({ value, label, title: label, detail, kind: 'region' }));
 
+/** A place picked as an airport still names its city: "London (LHR)". */
+const withoutCode = (label?: string) => label?.replace(/ \([A-Z]{3}\)$/, '');
+
 interface Props {
   value: string;
   displayName?: string;
   onChange: (value: string, label: string) => void;
   invalid?: boolean;
-  label?: string;
+  /** Hotel searches look for cities and towns instead of airports. */
+  forHotels?: boolean;
 }
 
-export function DestinationInput({ displayName, value, label = 'To', ...props }: Props) {
+export function DestinationInput({ displayName, value, forHotels, ...props }: Props) {
   const known = SUGGESTIONS.find((s) => s.value === value)?.label;
   return (
     <PlaceField
-      type="destination"
-      label={label}
-      placeholder="City, region or Anywhere"
+      type={forHotels ? 'stay' : 'destination'}
+      label={forHotels ? 'Where' : 'To'}
+      placeholder={forHotels ? 'City, town or Anywhere' : 'City, region or Anywhere'}
       suggestions={SUGGESTIONS}
       value={value}
-      displayName={displayName || known}
+      displayName={known || (forHotels ? withoutCode(displayName) : displayName)}
       {...props}
     />
   );

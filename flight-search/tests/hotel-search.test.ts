@@ -73,6 +73,20 @@ describe('paid lookups', () => {
     expect(calls).toHaveLength(18);
   });
 
+  it('searches a town without an airport by its own name', async () => {
+    const { calls, hotels } = await setup();
+    const { stays } = await hotels({ destination: 'Positano, Italy', destinationLabel: 'Positano, Italy' });
+    expect(calls).toHaveLength(12);
+    expect(new Set(calls.map((c) => c.query.get('q')))).toEqual(new Set(['hotels in Positano, Italy']));
+    expect(stays[0]).toMatchObject({ destinationCity: 'Positano', destinationCountry: 'Italy' });
+  });
+
+  it('does not take a city for the region in its country’s name', async () => {
+    const { calls, hotels } = await setup();
+    await hotels({ destination: 'Cape Town, South Africa' });
+    expect(new Set(calls.map((c) => c.query.get('q')))).toEqual(new Set(['hotels in Cape Town, South Africa']));
+  });
+
   it('treats a city with several airports as one place', async () => {
     const { calls, hotels } = await setup();
     const { stays } = await hotels({ destination: 'London' });

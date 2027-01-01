@@ -8,6 +8,8 @@ const hasTravelpayouts = Boolean(
 
 const nextConfig: NextConfig = {
   turbopack: {},
+  // Read from disk when someone types in the hotel search, so it has to be deployed with them.
+  outputFileTracingIncludes: { "/api/**": ["./data/places.tsv.gz"] },
   env: { BOOKING_PARTNER: hasTravelpayouts ? "aviasales" : "" },
 };
 

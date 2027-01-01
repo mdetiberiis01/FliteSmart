@@ -60,6 +60,8 @@ Pages read these at build time, so redeploy after changing them. Removing one st
 
 ## Hotels
 
+The Hotels tab suggests cities, towns, islands and countries instead of airports. They come from `data/places.tsv.gz`, built by `scripts/build-places.py` from [GeoNames](https://www.geonames.org) (CC BY 4.0), which has to be credited.
+
 Hotel prices come from Google Hotels through SerpApi, and use the same monthly allowance as flights. One lookup prices a whole city for one pair of dates.
 
 | Search | Paid lookups at most |

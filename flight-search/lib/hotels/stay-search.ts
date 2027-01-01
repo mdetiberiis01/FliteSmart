@@ -1,7 +1,8 @@
 import type { SearchParams, SearchResult } from '@/types/search';
 import type { Hotel, StayResult } from '@/types/stay';
 import { getAirportInfo } from '../geo/airport-lookup';
-import { resolveRegionAirports } from '../geo/region-map';
+import { findPlace } from '../geo/places';
+import { REGIONS, resolveRegionAirports } from '../geo/region-map';
 import {
   finishedInTime, isMockMode, orchestrateSearch, planSearchDates, SearchCoverage, searchTargets,
 } from '../search/orchestrator';
@@ -23,7 +24,7 @@ const addDays = (date: string, days: number) => new Date(Date.parse(date) + days
 const nightsBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
 interface Place {
-  code: string;
+  code: string; // airport code, or the full name of a place picked for a hotel search
   city: string;
   country: string;
 }
@@ -52,6 +53,18 @@ function placeFor(code: string, label?: string): Place {
   const { city, country } = getAirportInfo(code);
   const named = label?.replace(/\s*\([A-Z]{3}\)\s*$/, '').trim();
   return { code, city: city === code && named ? named : city, country };
+}
+
+/** A hotel search names a city, town or area. Links from before that name an airport instead. */
+async function hotelPlaces(params: SearchParams): Promise<{ places: Place[]; isMultiDest: boolean }> {
+  const { destination, destinationLabel } = params;
+  // Checked before regions, because "Cape Town, South Africa" has one in its name.
+  const isRegion = destination.trim().toLowerCase() in REGIONS;
+  const picked = isRegion ? undefined : findPlace(destination);
+  if (picked) return { places: [{ code: picked.label, city: picked.name, country: picked.area }], isMultiDest: false };
+
+  const { codes, isMultiDest } = await stayTargets(destination);
+  return { places: codes.map((code) => placeFor(code, isMultiDest ? undefined : destinationLabel)), isMultiDest };
 }
 
 /** Prices a stay, with a flight if there is one. `failed` means the hotels couldn't be checked. */
@@ -102,22 +115,21 @@ export async function searchStays(
   params: SearchParams, onBatch: OnBatch, onCoverage: (coverage: SearchCoverage) => void
 ): Promise<void> {
   const nights = Math.min(params.tripDays ?? 7, MAX_NIGHTS);
-  const { codes, isMultiDest } = await stayTargets(params.destination);
+  const { places, isMultiDest } = await hotelPlaces(params);
   const dates = isMultiDest
     ? planSearchDates(params, 28, MAX_HOTEL_DATES_PER_REGION_DESTINATION)
     : planSearchDates(params, 7, MAX_HOTEL_DATES_SINGLE);
 
   let checked = 0;
   let finished = false;
-  await finishedInTime(Promise.all(codes.flatMap((code) => dates.map(async (checkIn) => {
-    const place = placeFor(code, isMultiDest ? undefined : params.destinationLabel);
+  await finishedInTime(Promise.all(places.flatMap((place) => dates.map(async (checkIn) => {
     const { stay, failed } = await priceStay(place, checkIn, addDays(checkIn, nights), params);
     if (finished) return;
     if (!failed) checked++;
     if (stay) onBatch([stay]);
   }))));
   finished = true;
-  onCoverage({ checked, planned: codes.length * dates.length });
+  onCoverage({ checked, planned: places.length * dates.length });
 }
 
 /**

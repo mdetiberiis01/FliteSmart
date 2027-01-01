@@ -41,6 +41,11 @@ export function useSearchForm(initial?: Partial<SearchParams>) {
     setError(null);
   }
 
+  /** For an answer that arrives later: never replaces a place chosen in the meantime. */
+  function fillDestination({ value, label }: { value: string; label: string }) {
+    setForm((prev) => (prev.destination || prev.mode === 'hotels' ? prev : { ...prev, destination: value, destinationLabel: label }));
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const mode = form.mode ?? 'flights';
@@ -83,5 +88,5 @@ export function useSearchForm(initial?: Partial<SearchParams>) {
     router.push(`/results?${params.toString()}`);
   }
 
-  return { form, updateField, handleSubmit, error };
+  return { form, updateField, fillDestination, handleSubmit, error };
 }

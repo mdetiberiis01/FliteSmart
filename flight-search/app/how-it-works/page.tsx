@@ -14,7 +14,7 @@ const SECTIONS = [
   },
   {
     title: 'Hotels',
-    desc: 'Choose Hotels to find the cheapest time to stay. We check dates across your window on Google Hotels and show the lowest price we find each month, among hotels that guests rate 3.5 or higher. Prices are for the whole stay with two people to a room, and View hotel opens the same hotel, dates and guests on Google Hotels.',
+    desc: 'Choose Hotels to find the cheapest time to stay in any city, town or island, even one without an airport. We check dates across your window on Google Hotels and show the lowest price we find each month, among hotels that guests rate 3.5 or higher. Prices are for the whole stay with two people to a room, and View hotel opens the same hotel, dates and guests on Google Hotels.',
   },
   {
     title: 'Flight + Hotel',
@@ -75,6 +75,10 @@ export default function HowItWorksPage() {
           ))}
         </dl>
         <Link href="/" className="btn btn-primary mt-8">Search flights</Link>
+        <p className="mt-8 text-[13px] leading-5 text-slate-600">
+          City and town names come from <a href="https://www.geonames.org" className="link">GeoNames</a>, used under{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/" className="link">CC BY 4.0</a>.
+        </p>
       </main>
       <Footer />
     </div>
