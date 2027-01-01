@@ -476,10 +476,10 @@ function buildResult(
 const SEARCH_DEADLINE_MS = 50_000;
 
 /** Waits for all the work, or for the deadline. Resolves to whether everything finished. */
-async function finishedInTime(work: Promise<unknown>): Promise<boolean> {
+export async function finishedInTime(work: Promise<unknown>, deadlineMs = SEARCH_DEADLINE_MS): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), SEARCH_DEADLINE_MS);
+    timer = setTimeout(() => resolve(false), deadlineMs);
   });
   try {
     return await Promise.race([work.then(() => true), deadline]);
@@ -498,10 +498,33 @@ export interface SearchCoverage {
   planned: number;
 }
 
+/** Up to `max` departure dates, spread across the days someone could leave. */
+export function planSearchDates(params: SearchParams, intervalDays: number, max: number): string[] {
+  const { flexibility, customDateStart, customDateEnd, tripDays = 7, tripType } = params;
+  let dates = generateSearchDates(flexibility, customDateStart, customDateEnd, intervalDays);
+  if (!isExactDate(flexibility, customDateStart, customDateEnd)) {
+    const lastBookable = daysFromToday(BOOKABLE_DAYS - (tripType === 'oneway' ? 0 : tripDays));
+    dates = dates.filter((date) => date <= lastBookable);
+  }
+  return spreadDates(dates, max);
+}
+
+/** The airports to check for a destination. A region's are ordered so the first 6 span different countries. */
+export async function searchTargets(destination: string): Promise<{ codes: string[]; isMultiDest: boolean }> {
+  const codes = await resolveDestination(destination);
+  const isMultiDest = !!resolveRegionAirports(destination) || codes.length > 1;
+  return { codes: codes.slice(0, isMultiDest ? 6 : 1), isMultiDest };
+}
+
 export async function orchestrateSearch(
   params: SearchParams,
   onBatch?: (results: SearchResult[]) => void,
-  options: { alertDay?: number; onCoverage?: (coverage: SearchCoverage) => void } = {}
+  options: {
+    alertDay?: number;
+    onCoverage?: (coverage: SearchCoverage) => void;
+    /** Checks exactly these dates, instead of choosing them. Used when a hotel is priced for each one too. */
+    dates?: string[];
+  } = {}
 ): Promise<SearchResult[]> {
   const { origin, destination, flexibility, customDateStart, customDateEnd, tripDays = 7, cabinClass = 'economy', travelers = 1, maxBudget, tripType = 'roundtrip' } = params;
   const isOneWay = tripType === 'oneway';
@@ -523,6 +546,7 @@ export async function orchestrateSearch(
     const dateRanges = laterRanges.length ? laterRanges : allRanges;
     const demoResults = makeDemoResults(origin, destinationCodes, dateRanges, tripDays, cabinClass);
     onBatch?.(demoResults);
+    options.onCoverage?.({ checked: 1, planned: 1 });
     return demoResults;
   }
 
@@ -539,13 +563,9 @@ export async function orchestrateSearch(
   // Multi-dest: monthly scan, thinned to MAX_DATES_PER_REGION_DESTINATION.
   // Domestic routes: thinned to MAX_DATES_DOMESTIC, across the whole window.
   const isDomestic = !isMultiDest && isDomesticRoute(origin, destinationCodes[0] ?? '');
-  let searchDates = generateSearchDates(flexibility, customDateStart, customDateEnd, isMultiDest ? 28 : 7);
-  if (!exactDate) {
-    const lastBookable = daysFromToday(BOOKABLE_DAYS - (isOneWay ? 0 : tripDays));
-    searchDates = searchDates.filter((date) => date <= lastBookable);
-  }
-  searchDates = spreadDates(
-    searchDates,
+  let searchDates = options.dates ?? planSearchDates(
+    params,
+    isMultiDest ? 28 : 7,
     isMultiDest ? MAX_DATES_PER_REGION_DESTINATION : isDomestic ? MAX_DATES_DOMESTIC : MAX_DATES_SINGLE
   );
   if (options.alertDay !== undefined) {

@@ -13,6 +13,14 @@ const SECTIONS = [
     desc: 'Choose one-way or round-trip before you search. Set your trip length with presets (3, 5, 7, 10, 14, 21 days) or enter any custom length. One-way searches hide the return leg and price accordingly.',
   },
   {
+    title: 'Hotels',
+    desc: 'Choose Hotels to find the cheapest time to stay. We check dates across your window on Google Hotels and show the lowest price we find each month, among hotels that guests rate 3.5 or higher. Prices are for the whole stay with two people to a room, and View hotel opens the same hotel, dates and guests on Google Hotels.',
+  },
+  {
+    title: 'Flight + Hotel',
+    desc: 'Choose Flight + hotel to find the dates with the lowest total for both, which can differ from the cheapest dates for either one. Check-in is the day your flight lands, so an overnight flight doesn\'t cost you an extra night. If it lands before 5 am, we include the night before. You book the flight and the hotel separately.',
+  },
+  {
     title: 'Region & Anywhere Search',
     desc: 'Not sure where you want to go? Type "Southeast Asia", "Europe", or "Anywhere" as your destination. We spread searches across the best airports in that region and return one result per destination so you can compare.',
   },

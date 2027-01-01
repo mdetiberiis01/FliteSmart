@@ -7,9 +7,10 @@ interface Props {
   result: SearchResult;
   cabinClass?: string;
   travelers?: number;
+  label?: string;
 }
 
-export function DealLinks({ result, cabinClass, travelers }: Props) {
+export function DealLinks({ result, cabinClass, travelers, label = 'View deal' }: Props) {
   const { main, compare } = getBookingLinks(result, cabinClass, travelers);
   const city = result.destinationCity || result.destination;
   return (
@@ -18,10 +19,10 @@ export function DealLinks({ result, cabinClass, travelers }: Props) {
         href={main.url}
         target="_blank"
         rel={main.isPartner ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
-        aria-label={`View deal to ${city} for ${formatPrice(result.price, result.currency)} on ${main.siteName}`}
+        aria-label={`${label} to ${city} for ${formatPrice(result.price, result.currency)} on ${main.siteName}`}
         className="btn btn-primary w-full"
       >
-        View deal
+        {label}
       </a>
       <p className="mt-1 text-xs text-slate-600">{main.siteName}</p>
       {compare && (

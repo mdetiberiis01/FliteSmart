@@ -57,3 +57,22 @@ First add flitesmart.com as a project in Travelpayouts and check that the projec
 Pages read these at build time, so redeploy after changing them. Removing one stops the commission and the compare links. To stop using Aviasales prices too, remove `AVIASALES_TOKEN`.
 
 `/api/book` turns each click into a tracked link. Travelpayouts reports show where the click came from as the SubID: `results`, `saved`, `home` or `alert_email`. If a log line says `untracked`, the visitor reached Aviasales but the click earns nothing; the line before it gives the reason.
+
+## Hotels
+
+Hotel prices come from Google Hotels through SerpApi, and use the same monthly allowance as flights. One lookup prices a whole city for one pair of dates.
+
+| Search | Paid lookups at most |
+| --- | --- |
+| Flights to one city / a region | 18 / 36 |
+| Hotels in one city / a region | 12 / 18 |
+| Flight + hotel to one city / a region | 24 / 36 |
+
+Visitors' paid lookups are limited, with the numbers in `lib/search/search-budget.ts`:
+
+- 40 a day for a visitor, or 80 signed in. Everyone on one internet connection shares three times that. Homepage fares have their own 20 a day.
+- 750 in a SerpApi billing month for all visitors together, and none once the plan has 250 left, so that price alerts keep working.
+
+A search that a saved reply answers isn't counted. Past a limit, searches use free Aviasales fares and saved replies only. Counts are in the `paid_lookups` table, so **the limits are off until `supabase/migrations/0004_paid_lookups.sql` has been run**.
+
+A combo takes the cheapest flight for each date, prices hotels for the nights it gives, and ranks by the total. Hotels are priced as rooms of two, and only those that guests rate 3.5 or higher are shown. View hotel opens the same hotel, dates and guests on Google Hotels, and pays no commission.

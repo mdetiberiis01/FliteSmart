@@ -1,26 +1,38 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
-import type { SearchParams } from '@/types/search';
+import type { SearchMode, SearchParams } from '@/types/search';
 
 interface Props {
+  mode: SearchMode;
   tripType: 'roundtrip' | 'oneway';
   travelers: number;
   cabinClass: NonNullable<SearchParams['cabinClass']>;
-  onChange: (field: 'tripType' | 'travelers' | 'cabinClass', value: string | number) => void;
+  hotelStars: number;
+  onChange: (field: 'tripType' | 'travelers' | 'cabinClass' | 'hotelStars', value: string | number) => void;
 }
 
 const CABINS = { economy: 'Economy', premium_economy: 'Premium economy', business: 'Business', first: 'First' };
+const STARS = [['0', 'Any hotel'], ['3', '3+ stars'], ['4', '4+ stars'], ['5', '5 stars']];
 
-export function TripOptionsBar({ tripType, travelers, cabinClass, onChange }: Props) {
+export function TripOptionsBar({ mode, tripType, travelers, cabinClass, hotelStars, onChange }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-x-1 -ml-2.5">
-      <PlainSelect label="Trip type" value={tripType} onChange={(v) => onChange('tripType', v)}
-        options={[['roundtrip', 'Round trip'], ['oneway', 'One way']]} />
+      {/* A flight + hotel trip is always a round trip. */}
+      {mode === 'flights' && (
+        <PlainSelect label="Trip type" value={tripType} onChange={(v) => onChange('tripType', v)}
+          options={[['roundtrip', 'Round trip'], ['oneway', 'One way']]} />
+      )}
       <PlainSelect label="Travelers" value={String(travelers)} onChange={(v) => onChange('travelers', Number(v))}
         options={Array.from({ length: 9 }, (_, i) => [String(i + 1), i ? `${i + 1} travelers` : '1 traveler'])} />
-      <PlainSelect label="Cabin" value={cabinClass} onChange={(v) => onChange('cabinClass', v)}
-        options={Object.entries(CABINS)} />
+      {mode !== 'hotels' && (
+        <PlainSelect label="Cabin" value={cabinClass} onChange={(v) => onChange('cabinClass', v)}
+          options={Object.entries(CABINS)} />
+      )}
+      {mode !== 'flights' && (
+        <PlainSelect label="Hotel class" value={String(hotelStars)} onChange={(v) => onChange('hotelStars', Number(v))}
+          options={STARS} />
+      )}
     </div>
   );
 }

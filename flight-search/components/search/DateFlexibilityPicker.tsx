@@ -33,16 +33,20 @@ export function flexibilityLabel(value: string, start?: string, end?: string): s
   return OPTIONS.find((o) => o.value === value)?.label ?? value;
 }
 
+/** What happens on the day picked. */
+export type DateVerb = 'leave' | 'check in';
+
 /** Tells the person what to tap next, or what they have picked. */
-function datePrompt(start: string, end: string, oneDate: boolean): string {
-  if (!start) return oneDate ? 'Pick the day you leave' : 'Pick the earliest day you could leave';
-  if (!end) return 'Now pick the latest day you could leave';
-  if (start === end) return `Leaving ${shortDate(start)}`;
+function datePrompt(start: string, end: string, oneDate: boolean, verb: DateVerb): string {
+  const doing = verb === 'leave' ? 'Leaving' : 'Checking in';
+  if (!start) return oneDate ? `Pick the day you ${verb}` : `Pick the earliest day you could ${verb}`;
+  if (!end) return `Now pick the latest day you could ${verb}`;
+  if (start === end) return `${doing} ${shortDate(start)}`;
   // Search checks ranges from 3 days ahead, and single days at any time.
   const firstSearched = new Date();
   firstSearched.setDate(firstSearched.getDate() + 3);
-  if (end < firstSearched.toLocaleDateString('en-CA')) return 'To leave in the next 3 days, pick a single day';
-  return `Leaving between ${shortDate(start)} and ${shortDate(end)}`;
+  if (end < firstSearched.toLocaleDateString('en-CA')) return `To ${verb} in the next 3 days, pick a single day`;
+  return `${doing} between ${shortDate(start)} and ${shortDate(end)}`;
 }
 
 interface Props {
@@ -54,9 +58,10 @@ interface Props {
   /** Leaving on one exact date. The checkbox only shows when `onOneDateChange` is given. */
   oneDate?: boolean;
   onOneDateChange?: (oneDate: boolean) => void;
+  verb?: DateVerb;
 }
 
-export function DateFlexibilityPicker({ value, customStart, customEnd, onChange, oneDate = false, onOneDateChange }: Props) {
+export function DateFlexibilityPicker({ value, customStart, customEnd, onChange, oneDate = false, onOneDateChange, verb = 'leave' }: Props) {
   const start = customStart?.slice(0, 10) ?? '';
   const end = customEnd?.slice(0, 10) ?? '';
   const custom = value === 'custom';
@@ -69,7 +74,7 @@ export function DateFlexibilityPicker({ value, customStart, customEnd, onChange,
 
   return (
     <fieldset className="@container min-w-0">
-      <legend className="label">When do you want to leave?</legend>
+      <legend className="label">When do you want to {verb}?</legend>
       <div className={custom ? 'grid gap-4 @lg:grid-cols-[190px_1fr] @lg:gap-6' : ''}>
         <div>
           <div className={`grid grid-cols-3 gap-2 ${custom ? '@lg:grid-cols-1' : ''}`}>
@@ -100,14 +105,14 @@ export function DateFlexibilityPicker({ value, customStart, customEnd, onChange,
                 onChange={(e) => toggleOneDate(e.target.checked)}
                 className="w-5 h-5 shrink-0 accent-brand"
               />
-              Leave on one date
+              {verb === 'leave' ? 'Leave' : 'Check in'} on one date
             </label>
           )}
         </div>
 
         {custom && (
           <div>
-            <p role="status" className="mb-1 text-[15px] font-semibold text-navy">{datePrompt(start, end, oneDate)}</p>
+            <p role="status" className="mb-1 text-[15px] font-semibold text-navy">{datePrompt(start, end, oneDate, verb)}</p>
             <DateCalendar start={start} end={end} oneDate={oneDate} onChange={(d) => onChange('custom', d.start, d.end)} />
           </div>
         )}

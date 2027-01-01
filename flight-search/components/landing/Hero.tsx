@@ -30,10 +30,10 @@ export function Hero({ children }: { children: React.ReactNode }) {
         <div className="md:flex items-end justify-between gap-8">
           <div className="md:pb-9">
             <h1 className="text-[40px] md:text-[48px] lg:text-[60px] leading-[1.02] font-extrabold tracking-[-0.03em] text-balance">
-              Find the cheapest time to fly
+              Find the cheapest time to go
             </h1>
             <p className="mt-3 md:mt-4 text-base md:text-lg max-w-[46ch]">
-              Search flexible dates and see how each fare compares with the past year.
+              Search flexible dates for flights, hotels, or the lowest price for both.
             </p>
           </div>
           <CabinWindows />

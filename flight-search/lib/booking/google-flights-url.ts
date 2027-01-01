@@ -1,5 +1,6 @@
 import type { FlightLeg, FlightSegment } from '@/types/search';
 import type { FlightSearch } from './aviasales-url';
+import { bytesToBase64Url, message, number, text } from './protobuf';
 
 /**
  * Google Flights links carry the search, and any flights already chosen, in `tfs`: a protocol
@@ -8,15 +9,6 @@ import type { FlightSearch } from './aviasales-url';
  * link still opens Google Flights, but without the flight chosen.
  */
 const SEAT: Record<string, number> = { economy: 1, premium_economy: 2, business: 3, first: 4 };
-
-function varint(value: number): number[] {
-  const bytes: number[] = [];
-  for (; value > 127; value = Math.floor(value / 128)) bytes.push((value % 128) | 128);
-  return [...bytes, value];
-}
-const number = (field: number, value: number) => [...varint(field * 8), ...varint(value)];
-const message = (field: number, body: number[]) => [...varint(field * 8 + 2), ...varint(body.length), ...body];
-const text = (field: number, value: string) => message(field, Array.from(value, (c) => c.charCodeAt(0)));
 
 const airport = (field: number, code: string) => message(field, [...number(1, 1), ...text(2, code)]);
 
@@ -64,7 +56,7 @@ export function googleFlightsUrl(
     ...message(16, [8, ...Array(9).fill(255), 1]), // field 1 = -1, no price limit
     ...number(19, returnDate ? 1 : 2),
   ];
-  const tfs = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const tfs = bytesToBase64Url(bytes);
   const page = out && (back || !returnDate) ? 'booking' : 'search';
   // Same language, country and currency as our own lookups, so the prices match.
   return `https://www.google.com/travel/flights/${page}?tfs=${tfs}&hl=en&gl=us&curr=USD`;

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { SearchParams } from '@/types/search';
+import { MAX_NIGHTS } from '@/lib/hotels/totals';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 
@@ -11,6 +12,8 @@ export function useSearchForm(initial?: Partial<SearchParams>) {
   const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState<SearchParams>({
+    mode: 'flights',
+    hotelStars: 0,
     origin: '',
     originName: '',
     destination: '',
@@ -40,12 +43,22 @@ export function useSearchForm(initial?: Partial<SearchParams>) {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.origin || !form.destination) {
+    const mode = form.mode ?? 'flights';
+    if (mode === 'hotels' && !form.destination) {
+      setError('Enter where you want to stay.');
+      return;
+    }
+    if (mode !== 'hotels' && (!form.origin || !form.destination)) {
       setError(!form.origin && !form.destination ? 'Enter where you’re flying from and to.' : !form.origin ? 'Enter where you’re flying from.' : 'Enter where you’re flying to.');
       return;
     }
+    const verb = mode === 'hotels' ? 'check in' : 'leave';
     if (form.flexibility === 'custom' && (!form.customDateStart || !form.customDateEnd)) {
-      setError(form.customDateStart ? 'Pick the latest day you could leave.' : 'Pick when you want to leave.');
+      setError(form.customDateStart ? `Pick the latest day you could ${verb}.` : `Pick when you want to ${verb}.`);
+      return;
+    }
+    if (mode !== 'flights' && (form.tripDays ?? 7) > MAX_NIGHTS) {
+      setError(`Hotel stays can be up to ${MAX_NIGHTS} nights. Choose a shorter ${mode === 'hotels' ? 'stay' : 'trip'}.`);
       return;
     }
 
@@ -53,12 +66,14 @@ export function useSearchForm(initial?: Partial<SearchParams>) {
 
     // Navigate to results page with search params
     const params = new URLSearchParams({
-      origin: form.origin,
-      originName: form.originName || form.origin,
+      ...(mode !== 'flights' && { mode }),
+      ...(mode !== 'flights' && form.hotelStars && { hotelStars: String(form.hotelStars) }),
+      // A hotel search keeps it, so that it is still there after switching to flights.
+      ...(form.origin && { origin: form.origin, originName: form.originName || form.origin }),
       destination: form.destination,
       ...(form.destinationLabel && { destinationLabel: form.destinationLabel }),
       flexibility: form.flexibility,
-      tripType: form.tripType ?? 'roundtrip',
+      tripType: mode === 'flights' ? form.tripType ?? 'roundtrip' : 'roundtrip',
       tripDays: String(form.tripDays ?? 7),
       cabinClass: form.cabinClass ?? 'economy',
       travelers: String(form.travelers ?? 1),

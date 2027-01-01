@@ -2,9 +2,7 @@ import { SerpApiFlightItinerary, SerpApiFlightLeg, SerpApiFlightsResponse } from
 import { FlightLeg, FlightSegment, PricePoint } from '@/types/search';
 import { SEARCH_REUSE_SECONDS } from '../search/search-budget';
 import { legTimes, minutesToIsoDuration, parseLocalTime } from '../search/clock';
-import { providerFetch, ProviderHttpError } from '../search/provider-fetch';
-
-const SERPAPI_KEY = process.env.SERPAPI_KEY || '';
+import { hasSerpApiKey, serpApiSearch } from './request';
 
 export interface FlightResult extends FlightLeg {
   price: number;
@@ -52,44 +50,17 @@ interface Lookup {
 }
 
 /** One paid search, unless the same lookup was made recently. Throws if SerpApi can't answer. */
-async function fetchFlights(lookup: Lookup, reuseSeconds: number): Promise<SerpApiFlightsResponse> {
-  const url = new URL('https://serpapi.com/search');
-  url.searchParams.set('engine', 'google_flights');
-  url.searchParams.set('departure_id', lookup.origin);
-  url.searchParams.set('arrival_id', lookup.destination);
-  url.searchParams.set('outbound_date', lookup.departureDate);
-  if (lookup.returnDate) {
-    url.searchParams.set('type', '1');
-    url.searchParams.set('return_date', lookup.returnDate);
-  } else {
-    url.searchParams.set('type', '2');
-  }
-  url.searchParams.set('travel_class', SERPAPI_CABIN[lookup.cabinClass] ?? '1');
-  url.searchParams.set('currency', 'USD');
-  url.searchParams.set('hl', 'en');
-  url.searchParams.set('gl', 'us');
-  if (lookup.departureToken) url.searchParams.set('departure_token', lookup.departureToken);
-  url.searchParams.set('api_key', SERPAPI_KEY);
-
-  // Successful responses are shared between requests, so repeating a search is free.
-  // Next.js serves an expired copy once before refreshing it. The time window is a header,
-  // and so part of the cache key, which means a copy from an earlier window is never matched.
-  const init: RequestInit = reuseSeconds > 0
-    ? {
-        next: { revalidate: reuseSeconds },
-        headers: { 'X-Reuse-Window': `${reuseSeconds}-${Math.floor(Date.now() / (reuseSeconds * 1000))}` },
-      }
-    : { cache: 'no-store' };
-  const request = () => providerFetch('serpapi', url.toString(), init);
-  const response = await request().catch((err) => {
-    // SerpApi does not charge for its own errors, so one more try is free. A bad key, an
-    // empty balance or a timeout would only fail again or cost twice.
-    if (err instanceof ProviderHttpError && err.status >= 500) return request();
-    throw err;
-  });
-  const data: SerpApiFlightsResponse = await response.json();
-  if (data.error) console.error('[serpapi] error:', data.error);
-  return data;
+function fetchFlights(lookup: Lookup, reuseSeconds: number): Promise<SerpApiFlightsResponse> {
+  return serpApiSearch<SerpApiFlightsResponse>({
+    engine: 'google_flights',
+    departure_id: lookup.origin,
+    arrival_id: lookup.destination,
+    outbound_date: lookup.departureDate,
+    type: lookup.returnDate ? '1' : '2',
+    ...(lookup.returnDate && { return_date: lookup.returnDate }),
+    travel_class: SERPAPI_CABIN[lookup.cabinClass] ?? '1',
+    ...(lookup.departureToken && { departure_token: lookup.departureToken }),
+  }, reuseSeconds);
 }
 
 function itinerariesOf(data: SerpApiFlightsResponse): SerpApiFlightItinerary[] {
@@ -135,7 +106,7 @@ export async function searchFlights(
   cabinClass = 'economy',
   reuseSeconds = SEARCH_REUSE_SECONDS
 ): Promise<ProviderReply> {
-  if (!SERPAPI_KEY) {
+  if (!hasSerpApiKey()) {
     console.error('[serpapi] SERPAPI_KEY is not set — no live flight data will be returned');
     return { flights: [], pricePoints: [], failed: true };
   }
@@ -177,7 +148,7 @@ export async function searchFlights(
 export async function findReturnFlight(
   lookup: Required<Lookup>
 ): Promise<{ returnLeg: FlightLeg; price: number } | null> {
-  if (!SERPAPI_KEY) throw new Error('SERPAPI_KEY is not set');
+  if (!hasSerpApiKey()) throw new Error('SERPAPI_KEY is not set');
   const options = itinerariesOf(await fetchFlights(lookup, SEARCH_REUSE_SECONDS));
   if (options.length === 0) return null;
   const best = options.reduce((a, b) => {

@@ -3,7 +3,7 @@
 import { PlaceField, PlaceOption } from './PlaceField';
 
 const SUGGESTIONS: PlaceOption[] = [
-  ['anywhere', 'Anywhere', 'Best fares around the world'],
+  ['anywhere', 'Anywhere', 'Best prices around the world'],
   ['Europe', 'Europe'],
   ['Caribbean', 'Caribbean'],
   ['Southeast Asia', 'Southeast Asia'],
@@ -16,14 +16,15 @@ interface Props {
   displayName?: string;
   onChange: (value: string, label: string) => void;
   invalid?: boolean;
+  label?: string;
 }
 
-export function DestinationInput({ displayName, value, ...props }: Props) {
+export function DestinationInput({ displayName, value, label = 'To', ...props }: Props) {
   const known = SUGGESTIONS.find((s) => s.value === value)?.label;
   return (
     <PlaceField
       type="destination"
-      label="To"
+      label={label}
       placeholder="City, region or Anywhere"
       suggestions={SUGGESTIONS}
       value={value}
