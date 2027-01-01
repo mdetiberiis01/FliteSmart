@@ -1,23 +1,36 @@
 'use client';
 
+import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 import { SearchResult } from '@/types/search';
+import { getBookingLinks } from '@/lib/booking/booking-link';
+import { formatPrice } from '@/lib/utils/format-price';
+import { RATINGS } from '@/components/results/DealBadge';
 import { getAirportCoords } from '@/lib/geo/airport-lookup';
 
 interface Props {
   results: SearchResult[];
   origin: string;
+  cabinClass: string;
+  travelers: number;
 }
 
-const DEAL_COLORS: Record<string, string> = {
-  great: '#34d399',
-  good:  '#7dd3a8',
-  fair:  '#d97706',
-  high:  '#dc2626',
-};
+type Rating = SearchResult['dealRating'];
 
-function dealColor(rating: string | null | undefined): string {
-  return DEAL_COLORS[rating ?? ''] ?? '#6b7280';
+const PINS: { rating: Rating; color: string; legend: string }[] = [
+  { rating: 'great', color: '#34d399', legend: 'Great deal' },
+  { rating: 'good', color: '#a7e3c5', legend: 'Good deal' },
+  { rating: 'fair', color: '#f5b041', legend: 'Fair price' },
+  { rating: 'above-average', color: '#f87171', legend: 'Higher than usual' },
+  { rating: 'unknown', color: '#cbd5e1', legend: 'Not rated' },
+];
+
+function pinColor(rating: Rating): string {
+  return (PINS.find((pin) => pin.rating === rating) ?? PINS[PINS.length - 1]).color;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 // CARTO basemaps require an API key (free tier) — see carto.com/basemaps/apikey
@@ -58,7 +71,7 @@ function makeIcon(L: LeafletType, color: string, priceLabel: string, zoom: numbe
 function renderMarkers(
   L: LeafletType,
   map: LeafletMap,
-  results: SearchResult[],
+  { results, cabinClass, travelers }: Props,
   markersRef: React.MutableRefObject<MarkerEntry[]>
 ) {
   // Clear existing destination markers
@@ -82,7 +95,7 @@ function renderMarkers(
 
     destPoints.push(destCoords);
 
-    const color = dealColor(result.dealRating);
+    const color = pinColor(result.dealRating);
     const priceLabel = result.price >= 1000
       ? '$' + (result.price / 1000).toFixed(result.price % 1000 === 0 ? 0 : 1) + 'k'
       : '$' + result.price;
@@ -93,21 +106,24 @@ function renderMarkers(
     const retDate = result.returnDate
       ? new Date(result.returnDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
       : '';
-    const dealLabel = result.dealRating
-      ? `<span style="background:${color};color:#000;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;">${result.dealRating} deal</span>`
-      : '';
+    const rating = RATINGS[result.dealRating]?.label;
+    const { main } = getBookingLinks(result, cabinClass, travelers);
+    const city = escapeHtml(result.destinationCity || result.destination);
+    const price = formatPrice(result.price, result.currency);
 
     const marker = L.marker(destCoords, { icon: makeIcon(L, color, priceLabel, zoom) })
       .addTo(map)
       .bindPopup(`
         <div style="font-family:system-ui,sans-serif;min-width:160px;">
-          <div style="font-size:14px;font-weight:700;margin-bottom:4px;">${result.destinationCity ?? result.destination}</div>
-          <div style="font-size:12px;color:#888;margin-bottom:6px;">${result.destinationCountry ?? ''}</div>
-          <div style="font-size:20px;font-weight:800;color:${color};margin-bottom:4px;">$${result.price}</div>
-          ${dealLabel ? `<div style="margin-bottom:6px;">${dealLabel}</div>` : ''}
-          <div style="font-size:11px;color:#666;">${result.airline}</div>
-          ${depDate ? `<div style="font-size:11px;color:#888;margin-top:2px;">${depDate}${retDate ? ' → ' + retDate : ''}</div>` : ''}
-          ${result.stops === 0 ? '<div style="font-size:10px;color:#34d399;margin-top:2px;">Nonstop</div>' : `<div style="font-size:10px;color:#888;margin-top:2px;">${result.stops} stop${result.stops !== 1 ? 's' : ''}</div>`}
+          <div style="font-size:15px;font-weight:700;">${city}</div>
+          <div style="font-size:13px;color:#475569;">${escapeHtml(result.destinationCountry ?? '')}</div>
+          <div style="font-size:20px;font-weight:800;color:#0d1a5c;margin:4px 0;">${price}</div>
+          ${rating ? `<span style="background:${color};color:#0f172a;padding:2px 6px;border-radius:4px;font-size:12px;font-weight:600;">${rating}</span>` : ''}
+          <div style="font-size:13px;color:#475569;margin-top:6px;">${escapeHtml(result.airline)} · ${result.stops === 0 ? 'Nonstop' : `${result.stops} stop${result.stops !== 1 ? 's' : ''}`}</div>
+          ${depDate ? `<div style="font-size:13px;color:#475569;">${depDate}${retDate ? ' – ' + retDate : ''}</div>` : ''}
+          <a href="${escapeHtml(main.url)}" target="_blank" rel="${main.isPartner ? 'sponsored ' : ''}noopener noreferrer"
+            aria-label="View deal to ${city} for ${price} on ${main.siteName}" class="btn btn-primary" style="width:100%;margin-top:10px;color:#fff;">View deal</a>
+          <div style="font-size:12px;color:#475569;text-align:center;margin-top:4px;">${main.siteName}</div>
         </div>
       `, { maxWidth: 220 });
 
@@ -121,14 +137,15 @@ function renderMarkers(
   }
 }
 
-export default function MapInner({ results, origin }: Props) {
+export default function MapInner(props: Props) {
+  const { results, origin, cabinClass, travelers } = props;
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<LeafletMap | null>(null);
   const leafletRef = useRef<LeafletType | null>(null);
   const destMarkersRef = useRef<MarkerEntry[]>([]);
   // Always holds the latest results so the init effect can use them after async load
-  const resultsRef = useRef(results);
-  resultsRef.current = results;
+  const propsRef = useRef(props);
+  useEffect(() => { propsRef.current = props; });
 
   // Initialize map once
   useEffect(() => {
@@ -136,13 +153,6 @@ export default function MapInner({ results, origin }: Props) {
 
     import('leaflet').then((L) => {
       if (!mapRef.current || mapInstanceRef.current) return;
-
-      delete (L.Icon.Default.prototype as unknown as Record<string, unknown>)._getIconUrl;
-      L.Icon.Default.mergeOptions({
-        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-      });
 
       const map = L.map(mapRef.current!, {
         zoomControl: true,
@@ -185,8 +195,8 @@ export default function MapInner({ results, origin }: Props) {
 
       // Render whatever results have already arrived (handles race where all
       // results stream in before Leaflet finishes loading)
-      if (resultsRef.current.length > 0) {
-        renderMarkers(L, map, resultsRef.current, destMarkersRef);
+      if (propsRef.current.results.length > 0) {
+        renderMarkers(L, map, propsRef.current, destMarkersRef);
       }
     });
 
@@ -205,18 +215,19 @@ export default function MapInner({ results, origin }: Props) {
   useEffect(() => {
     const L = leafletRef.current;
     const map = mapInstanceRef.current;
-    if (!L || !map) return; // map not ready yet — init effect handles this case via resultsRef
-    renderMarkers(L, map, results, destMarkersRef);
-  }, [results]);
+    if (!L || !map) return; // map not ready yet — init effect handles this case via propsRef
+    renderMarkers(L, map, { results, origin, cabinClass, travelers }, destMarkersRef);
+  }, [results, origin, cabinClass, travelers]);
 
   return (
-    <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+    <div className="isolate rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
       <div ref={mapRef} className="h-64 w-full" />
-      <div className="flex items-center gap-4 px-4 py-2 border-t border-slate-200 text-xs text-slate-600">
-        <span className="flex items-center gap-1.5"><span style={{ background: '#34d399', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> Great deal</span>
-        <span className="flex items-center gap-1.5"><span style={{ background: '#7dd3a8', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> Good</span>
-        <span className="flex items-center gap-1.5"><span style={{ background: '#d97706', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> Fair</span>
-        <span className="flex items-center gap-1.5"><span style={{ background: '#dc2626', borderRadius: '50%', display: 'inline-block', width: 8, height: 8 }} /> High</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 border-t border-slate-200 text-xs text-slate-600">
+        {PINS.map((pin) => (
+          <span key={pin.rating} className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full" style={{ background: pin.color }} /> {pin.legend}
+          </span>
+        ))}
       </div>
     </div>
   );

@@ -6,10 +6,11 @@ export interface CityPhoto {
 }
 
 // Look at a photo before adding it, cropped to 3:2, and check the place on its Unsplash page:
-// their search results mix in other cities.
+// their search results mix in other cities. In names, letters beyond Western European ones
+// (such as ō) make the homepage download a second font file.
 export const CITY_PHOTOS = {
   Tokyo: [
-    { name: 'Sensō-ji Temple', id: '1580167227251-be70f01b0c51' },
+    { name: 'Senso-ji Temple', id: '1580167227251-be70f01b0c51' },
     { name: 'Shibuya Crossing', id: '1532236204992-f5e85c024202' },
     { name: 'Tokyo Tower', id: '1536098561742-ca998e48cbcc' },
   ],
@@ -67,8 +68,8 @@ export function cityPhotos(city: string): CityPhoto[] {
   return CITY_PHOTOS[city as PhotoCity] ?? [];
 }
 
-export function photoUrl(id: string, width: number): string {
-  return `https://images.unsplash.com/photo-${id}?w=${width}&h=${Math.round((width * 2) / 3)}&fit=crop&auto=format&q=75`;
+export function photoUrl(id: string, width: number, height = Math.round((width * 2) / 3)): string {
+  return `https://images.unsplash.com/photo-${id}?w=${width}&h=${height}&fit=crop&auto=format&q=75`;
 }
 
 /**

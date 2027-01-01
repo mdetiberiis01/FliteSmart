@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { alertDatesError, datesHavePassed, decideAlert, percentBelowAverage } from '@/lib/alerts/rules';
+import { alertDatesError, datesHavePassed, decideAlert, percentBelowAverage, isSameAlert } from '@/lib/alerts/rules';
 import { isValidPauseToken, pauseLinks } from '@/lib/alerts/pause-link';
 import { generateSearchDates } from '@/lib/search/date-ranges';
 import type { SearchResult } from '@/types/search';
@@ -93,5 +93,20 @@ describe('pause links', () => {
     vi.stubEnv('CRON_SECRET', '');
     expect(pauseLinks('https://x.test', 'a1')).toBeNull();
     expect(isValidPauseToken('a1', 'anything')).toBe(false);
+  });
+});
+
+describe('isSameAlert', () => {
+  const saved = { origin: 'JFK', destination: 'LHR', max_price: 400, flexibility: 'custom', custom_date_start: '2027-03-01T00:00:00+00:00', custom_date_end: '2027-03-31T00:00:00+00:00', trip_days: 7 };
+  const again = { ...saved, custom_date_start: '2027-03-01', custom_date_end: '2027-03-31' };
+
+  it('matches the same trip and price, however its dates are stored', () => {
+    expect(isSameAlert(saved, again)).toBe(true);
+  });
+
+  it('tells apart a different price, trip length or date', () => {
+    expect(isSameAlert(saved, { ...again, max_price: 350 })).toBe(false);
+    expect(isSameAlert(saved, { ...again, trip_days: 10 })).toBe(false);
+    expect(isSameAlert(saved, { ...again, custom_date_end: '2027-04-30' })).toBe(false);
   });
 });

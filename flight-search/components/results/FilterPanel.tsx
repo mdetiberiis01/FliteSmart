@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { SearchResult } from '@/types/search';
 import { formatPrice } from '@/lib/utils/format-price';
 
@@ -135,102 +135,46 @@ function RangeSlider({ label, min, max, value, clampMin, onChange, format, isMax
 }
 
 interface TimeRangeProps {
+  label: string;
   from: number; to: number;
   onChange: (from: number, to: number) => void;
-  minFrom?: number;
 }
-function TimeRangeSlider({ from, to, onChange, minFrom = 0 }: TimeRangeProps) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  // Keep live refs so drag handlers always see current values
-  const fromRef = useRef(from);
-  const toRef = useRef(to);
-  const minFromRef = useRef(minFrom);
-  useEffect(() => {
-    fromRef.current = from;
-    toRef.current = to;
-    minFromRef.current = minFrom;
-  }, [from, to, minFrom]);
 
-  const clampedFrom = Math.max(minFrom, from);
-  const pctFrom = (clampedFrom / 23) * 100;
-  const pctTo = (to / 23) * 100;
+// Two sliders share one track, so only their handles take clicks.
+const TIME_HANDLE = 'absolute inset-0 w-full h-full appearance-none bg-transparent pointer-events-none outline-none'
+  + ' [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-brand [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:cursor-grab'
+  + ' [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:box-border [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-brand [&::-moz-range-thumb]:cursor-grab'
+  + ' focus-visible:[&::-webkit-slider-thumb]:outline-2 focus-visible:[&::-webkit-slider-thumb]:outline-offset-2 focus-visible:[&::-webkit-slider-thumb]:outline-brand focus-visible:[&::-moz-range-thumb]:outline-2 focus-visible:[&::-moz-range-thumb]:outline-offset-2 focus-visible:[&::-moz-range-thumb]:outline-brand';
 
-  function posToValue(clientX: number): number {
-    if (!trackRef.current) return 0;
-    const rect = trackRef.current.getBoundingClientRect();
-    const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    return Math.round(pct * 23);
-  }
+/** The centre of a 24px handle, which stays inside the track at both ends. */
+function handleCentre(hour: number): string {
+  return `calc(${(hour / 23) * 100}% + ${12 - (hour / 23) * 24}px)`;
+}
 
-  function startDrag(handle: 'from' | 'to') {
-    function onMove(e: MouseEvent | TouchEvent) {
-      e.preventDefault();
-      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-      const val = posToValue(clientX);
-      if (handle === 'from') {
-        const newFrom = Math.max(minFromRef.current, Math.min(val, toRef.current - 1));
-        onChange(newFrom, toRef.current);
-      } else {
-        const newTo = Math.max(fromRef.current + 1, Math.min(val, 23));
-        onChange(fromRef.current, newTo);
-      }
-    }
-    function onEnd() {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onEnd);
-      window.removeEventListener('touchmove', onMove);
-      window.removeEventListener('touchend', onEnd);
-    }
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onEnd);
-    window.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('touchend', onEnd);
-  }
-
-  function handleTrackClick(e: React.MouseEvent<HTMLDivElement>) {
-    // Don't re-fire if the click came from a thumb
-    if ((e.target as HTMLElement).dataset.thumb) return;
-    const val = posToValue(e.clientX);
-    const distFrom = Math.abs(val - clampedFrom);
-    const distTo = Math.abs(val - to);
-    if (distFrom <= distTo) {
-      onChange(Math.max(minFrom, Math.min(val, to - 1)), to);
-    } else {
-      onChange(clampedFrom, Math.max(clampedFrom + 1, Math.min(val, 23)));
-    }
-  }
-
+function TimeRangeSlider({ label, from, to, onChange }: TimeRangeProps) {
   return (
     <div>
-      <div
-        ref={trackRef}
-        className="relative h-6 mb-2 cursor-pointer select-none"
-        onClick={handleTrackClick}
-      >
-        <div className="absolute left-0 right-0 top-2.5 h-1 bg-slate-200 rounded-full pointer-events-none" />
+      <div className="relative h-7 mb-1">
+        <div className="absolute inset-x-0 top-3 h-1 bg-slate-200 rounded-full" />
         <div
-          className="absolute top-2.5 h-1 bg-brand rounded-full pointer-events-none"
-          style={{ left: `${pctFrom}%`, right: `${100 - pctTo}%` }}
+          className="absolute top-3 h-1 bg-brand rounded-full"
+          style={{ left: handleCentre(from), width: `calc(${handleCentre(to)} - ${handleCentre(from)})` }}
         />
-        {/* From thumb */}
-        <div
-          data-thumb="from"
-          className="absolute top-1 w-4 h-4 bg-white border-2 border-brand rounded-full shadow-sm cursor-grab active:cursor-grabbing"
-          style={{ left: `calc(${pctFrom}% - 8px)` }}
-          onMouseDown={(e) => { e.stopPropagation(); startDrag('from'); }}
-          onTouchStart={(e) => { e.stopPropagation(); startDrag('from'); }}
+        <input
+          type="range" min={0} max={23} value={from}
+          aria-label={`Earliest ${label}`} aria-valuetext={fmtHour(from)}
+          onChange={(e) => onChange(Math.min(Number(e.target.value), to - 1), to)}
+          className={`${TIME_HANDLE} ${from > 11 ? 'z-10' : ''}`}
         />
-        {/* To thumb */}
-        <div
-          data-thumb="to"
-          className="absolute top-1 w-4 h-4 bg-white border-2 border-brand rounded-full shadow-sm cursor-grab active:cursor-grabbing"
-          style={{ left: `calc(${pctTo}% - 8px)` }}
-          onMouseDown={(e) => { e.stopPropagation(); startDrag('to'); }}
-          onTouchStart={(e) => { e.stopPropagation(); startDrag('to'); }}
+        <input
+          type="range" min={0} max={23} value={to}
+          aria-label={`Latest ${label}`} aria-valuetext={fmtHour(to)}
+          onChange={(e) => onChange(from, Math.max(Number(e.target.value), from + 1))}
+          className={TIME_HANDLE}
         />
       </div>
       <div className="flex justify-between text-[13px] text-slate-700">
-        <span>{fmtHour(clampedFrom)}</span>
+        <span>{fmtHour(from)}</span>
         <span>{fmtHour(to)}</span>
       </div>
     </div>
@@ -251,7 +195,6 @@ export function FilterPanel({ results, filters, onChange }: Props) {
     const airlineCounts: Record<string, number> = {};
     const hasHours = results.some(r => r.departureHour !== undefined);
     const hasArrival = results.some(r => r.arrivalHour !== undefined);
-    const minDurationHours = durations.length ? Math.ceil(Math.min(...durations) / 60) : 1;
     const minDuration = durations.length ? Math.floor(Math.min(...durations)) : 0;
 
     for (const r of results) {
@@ -268,7 +211,6 @@ export function FilterPanel({ results, filters, onChange }: Props) {
       airlines: Object.entries(airlineCounts).sort((a, b) => b[1] - a[1]).slice(0, 8),
       hasHours,
       hasArrival,
-      minDurationHours,
     };
   }, [results]);
 
@@ -286,24 +228,6 @@ export function FilterPanel({ results, filters, onChange }: Props) {
     onChange({ ...filters, airlines: next });
   }
 
-  function handleDepTimeChange(from: number, to: number) {
-    // Enforce: arrival window start must be at least minDuration hours after dep start
-    const minArrFrom = Math.min(from + stats.minDurationHours, 23);
-    const newArrFrom = Math.max(filters.arrTimeFrom, minArrFrom);
-    const newArrTo = Math.max(newArrFrom + 1, filters.arrTimeTo);
-    onChange({
-      ...filters,
-      depTimeFrom: from,
-      depTimeTo: to,
-      arrTimeFrom: newArrFrom,
-      arrTimeTo: Math.min(newArrTo, 23),
-    });
-  }
-
-  function handleArrTimeChange(from: number, to: number) {
-    onChange({ ...filters, arrTimeFrom: from, arrTimeTo: to });
-  }
-
   const activeCount = [
     filters.stops.length > 0,
     filters.maxPrice !== Infinity,
@@ -312,9 +236,6 @@ export function FilterPanel({ results, filters, onChange }: Props) {
     filters.arrTimeFrom !== 0 || filters.arrTimeTo !== 23,
     filters.airlines.length > 0,
   ].filter(Boolean).length;
-
-  // Min arrival from = dep start + min flight duration (clamped to 23)
-  const minArrFrom = Math.min(filters.depTimeFrom + stats.minDurationHours, 23);
 
   return (
     <div className="w-full">
@@ -351,7 +272,8 @@ export function FilterPanel({ results, filters, onChange }: Props) {
           <TimeRangeSlider
             from={filters.depTimeFrom}
             to={filters.depTimeTo}
-            onChange={handleDepTimeChange}
+            label="departure"
+            onChange={(depTimeFrom, depTimeTo) => onChange({ ...filters, depTimeFrom, depTimeTo })}
           />
         </Section>
       )}
@@ -362,14 +284,9 @@ export function FilterPanel({ results, filters, onChange }: Props) {
           <TimeRangeSlider
             from={filters.arrTimeFrom}
             to={filters.arrTimeTo}
-            onChange={handleArrTimeChange}
-            minFrom={minArrFrom}
+            label="arrival"
+            onChange={(arrTimeFrom, arrTimeTo) => onChange({ ...filters, arrTimeFrom, arrTimeTo })}
           />
-          {minArrFrom > 0 && (
-            <p className="text-[13px] text-slate-600 mt-1.5">
-              Based on the shortest flight
-            </p>
-          )}
         </Section>
       )}
 

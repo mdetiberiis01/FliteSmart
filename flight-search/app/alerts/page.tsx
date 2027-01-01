@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail } from 'lucide-react';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
@@ -18,24 +18,21 @@ type AuthMode = 'signin' | 'signup';
 type Flexibility = SearchParams['flexibility'];
 type Status = 'idle' | 'submitting' | 'error';
 
-export default function AlertsPage() {
+function AlertsContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading } = useAuth();
 
-  // Redirect logged-in users straight to the add-alert page
-  useEffect(() => {
-    if (!loading && user) router.replace('/account/add-alert');
-  }, [user, loading, router]);
-
   // ── Alert form state ──────────────────────────────────────────────────────
-  const [origin, setOrigin] = useState('');
-  const [originName, setOriginName] = useState('');
-  const [destination, setDestination] = useState('');
-  const [flexibility, setFlexibility] = useState<Flexibility>('anytime');
-  const [customDateStart, setCustomDateStart] = useState('');
-  const [customDateEnd, setCustomDateEnd] = useState('');
-  const [tripDays, setTripDays] = useState(7);
-  const [maxPrice, setMaxPrice] = useState('');
+  const [origin, setOrigin] = useState(searchParams.get('origin') || '');
+  const [originName, setOriginName] = useState(searchParams.get('originName') || '');
+  const [destination, setDestination] = useState(searchParams.get('destination') || '');
+  const [destinationLabel, setDestinationLabel] = useState(searchParams.get('destinationLabel') || '');
+  const [flexibility, setFlexibility] = useState<Flexibility>((searchParams.get('flexibility') as Flexibility) || 'anytime');
+  const [customDateStart, setCustomDateStart] = useState(searchParams.get('customDateStart') || '');
+  const [customDateEnd, setCustomDateEnd] = useState(searchParams.get('customDateEnd') || '');
+  const [tripDays, setTripDays] = useState(Number(searchParams.get('tripDays')) || 7);
+  const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
   const [formError, setFormError] = useState('');
 
   // ── Auth state ────────────────────────────────────────────────────────────
@@ -46,6 +43,15 @@ export default function AlertsPage() {
   const [password, setPassword] = useState('');
   const [authStatus, setAuthStatus] = useState<Status>('idle');
   const [authError, setAuthError] = useState('');
+
+  // Signed-in people use the account's own form, with anything filled in so far. Signing in
+  // further on must not leave this page, because the alert is still being saved.
+  useEffect(() => {
+    if (loading || !user || step !== 'form') return;
+    router.replace(`/account/add-alert?${new URLSearchParams({
+      origin, originName, destination, destinationLabel, flexibility, customDateStart, customDateEnd, tripDays: String(tripDays), maxPrice,
+    })}`);
+  }, [user, loading, step, router, origin, originName, destination, destinationLabel, flexibility, customDateStart, customDateEnd, tripDays, maxPrice]);
 
   // ── Step 1: validate form and advance ────────────────────────────────────
   function handleFormSubmit(e: React.FormEvent) {
@@ -159,7 +165,8 @@ export default function AlertsPage() {
                       />
                       <DestinationInput
                         value={destination}
-                        onChange={setDestination}
+                        displayName={destinationLabel}
+                        onChange={(value, label) => { setDestination(value); setDestinationLabel(label); }}
                       />
                     </div>
 
@@ -216,7 +223,7 @@ export default function AlertsPage() {
               >
                 {/* Alert summary pill */}
                 <div className="mb-6 bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                  <span className="font-medium text-slate-900">{originName || origin} → <span className="capitalize">{destination}</span></span>
+                  <span className="font-medium text-slate-900">{originName || origin} → <span className="capitalize">{destinationLabel || destination}</span></span>
                   <span className="text-slate-600">·</span>
                   <span className="text-slate-600">{flexibilityLabel(flexibility, customDateStart, customDateEnd)}</span>
                   <span className="text-slate-600">·</span>
@@ -344,7 +351,7 @@ export default function AlertsPage() {
                 <h2 className="text-xl font-bold text-slate-900 mb-2">Alert saved!</h2>
                 <p className="text-[15px] text-slate-600">
                   We&apos;ll email <span className="font-medium text-slate-700">{email}</span> when{' '}
-                  <span className="font-medium text-slate-700 capitalize">{originName || origin} → {destination}</span> drops below{' '}
+                  <span className="font-medium text-slate-700 capitalize">{originName || origin} → {destinationLabel || destination}</span> drops below{' '}
                   <span className="font-medium text-slate-700">${Number(maxPrice).toLocaleString()}</span>.
                 </p>
                 <p className="text-slate-600 text-xs mt-1 mb-6">We check a few of your dates every day.</p>
@@ -356,7 +363,7 @@ export default function AlertsPage() {
                     My account
                   </button>
                   <button
-                    onClick={() => { setStep('form'); setOrigin(''); setOriginName(''); setDestination(''); setMaxPrice(''); setFlexibility('anytime'); setTripDays(7); setName(''); setEmail(''); setPassword(''); }}
+                    onClick={() => { setStep('form'); setOrigin(''); setOriginName(''); setDestination(''); setDestinationLabel(''); setMaxPrice(''); setFlexibility('anytime'); setTripDays(7); setName(''); setEmail(''); setPassword(''); }}
                     className="btn btn-secondary"
                   >
                     Add another alert
@@ -369,5 +376,13 @@ export default function AlertsPage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function AlertsPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <AlertsContent />
+    </Suspense>
   );
 }

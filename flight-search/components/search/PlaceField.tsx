@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Globe, LocateFixed, MapPin, Plane } from 'lucide-react';
-import { useAutocomplete } from '@/hooks/useAutocomplete';
+import { AutocompleteItem, useAutocomplete } from '@/hooks/useAutocomplete';
 
 export interface PlaceOption {
   value: string; // airport code, or a region name
@@ -27,7 +27,18 @@ interface Props {
 
 const ICONS = { airport: Plane, city: MapPin, region: Globe };
 
-/** Airport, city or region picker: type to search, arrows to move, Enter or Tab to pick. */
+function toOption(r: AutocompleteItem): PlaceOption {
+  if (r.category === 'region') return { value: r.name, label: r.name, title: r.name, detail: 'Region', kind: 'region' };
+  return {
+    value: r.iataCode,
+    label: `${r.cityName || r.name} (${r.iataCode})`,
+    title: `${r.cityName || r.name} (${r.iataCode})`,
+    detail: [r.cityName && r.name !== r.cityName ? r.name : '', r.countryName].filter(Boolean).join(', '),
+    kind: r.category === 'airport' ? 'airport' : 'city',
+  };
+}
+
+/** Airport, city or region picker. Leaving the field picks the best match for what was typed. */
 export function PlaceField({ type, label, placeholder, value, displayName, onChange, suggestions = [], allowLocate, invalid }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -35,54 +46,71 @@ export function PlaceField({ type, label, placeholder, value, displayName, onCha
   const [picked, setPicked] = useState<{ value: string; label: string } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState('');
-  const { query, setQuery, results, isLoading } = useAutocomplete(type);
+  const { query, setQuery, results, isLoading, lookUp } = useAutocomplete(type);
+  // Text the person left behind: still being looked up, or with no match to pick.
+  const [left, setLeft] = useState<'' | 'checking' | 'unmatched'>('');
+  // Read in handlers, where state from the last render can be out of date.
+  const openRef = useRef(false);
+  const visit = useRef(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const typing = query.trim().length >= 2;
-  const options: PlaceOption[] = typing
-    ? results.map((r) => {
-        const region = r.category === 'region';
-        return {
-          value: region ? r.name : r.iataCode,
-          label: region ? r.name : `${r.cityName || r.name} (${r.iataCode})`,
-          title: region ? r.name : r.cityName ? `${r.cityName} (${r.iataCode})` : `${r.name} (${r.iataCode})`,
-          detail: region ? 'Region' : [r.cityName && r.name !== r.cityName ? r.name : '', r.countryName].filter(Boolean).join(', '),
-          kind: region ? 'region' as const : r.category === 'airport' ? 'airport' as const : 'city' as const,
-        };
-      })
-    : suggestions;
+  const options: PlaceOption[] = typing ? results.map(toOption) : suggestions;
   const showMenu = open && (typing || suggestions.length > 0);
   const shownValue = value ? (picked?.value === value ? picked.label : displayName || value) : '';
 
-  useEffect(() => {
-    function onPointer(e: MouseEvent) {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener('mousedown', onPointer);
-    return () => document.removeEventListener('mousedown', onPointer);
-  }, []);
+  function show(isOpen: boolean) {
+    openRef.current = isOpen;
+    setOpen(isOpen);
+  }
 
   function pick(option: PlaceOption) {
     setPicked({ value: option.value, label: option.label });
     onChange(option.value, option.label);
     setQuery('');
-    setOpen(false);
+    setLeft('');
+    show(false);
   }
+
+  async function leave() {
+    if (!openRef.current) return;
+    show(false);
+    if (!typing) { setQuery(''); return; }
+    if (options[active]) { pick(options[active]); return; }
+
+    // Clear the old place first, so that Search can't run with it while this one is looked up.
+    onChange('', '');
+    if (!isLoading) { setLeft('unmatched'); return; }
+    setLeft('checking');
+    const thisVisit = visit.current;
+    const [best] = await lookUp(query);
+    if (visit.current !== thisVisit) return;
+    if (best) pick(toOption(best));
+    else setLeft('unmatched');
+  }
+
+  // Phones don't always blur a field when a button is tapped, so this listens for the tap too.
+  useEffect(() => {
+    function onPointer(e: MouseEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) leave();
+    }
+    document.addEventListener('mousedown', onPointer);
+    return () => document.removeEventListener('mousedown', onPointer);
+  });
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      if (!open) { setOpen(true); return; }
+      if (!open) { show(true); return; }
       if (options.length) setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
-    } else if (e.key === 'Enter' && showMenu && options[active]) {
+    } else if (e.key === 'Enter' && showMenu) {
       e.preventDefault();
-      pick(options[active]);
-    } else if (e.key === 'Tab') {
-      if (open && typing && options[active]) pick(options[active]);
-      setOpen(false);
+      if (typing) leave();
+      else if (options[active]) pick(options[active]);
     } else if (e.key === 'Escape') {
-      setOpen(false);
+      setQuery('');
+      show(false);
     }
   }
 
@@ -99,7 +127,9 @@ export function PlaceField({ type, label, placeholder, value, displayName, onCha
           const text = `${airport.name} (${airport.iataCode})`;
           setPicked({ value: airport.iataCode, label: text });
           onChange(airport.iataCode, text);
-          setOpen(false);
+          setQuery('');
+          setLeft('');
+          show(false);
         } catch {
           setLocateError('We couldn’t find an airport near you');
         } finally {
@@ -131,10 +161,11 @@ export function PlaceField({ type, label, placeholder, value, displayName, onCha
             aria-invalid={invalid || undefined}
             autoComplete="off"
             spellCheck={false}
-            value={open ? query : shownValue}
+            value={open || (left && !value) ? query : shownValue}
             placeholder={open && shownValue ? shownValue : placeholder}
-            onFocus={() => { setQuery(''); setActive(0); setOpen(true); }}
-            onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true); }}
+            onFocus={() => { visit.current++; if (!left || value) setQuery(''); setLeft(''); setActive(0); show(true); }}
+            onBlur={leave}
+            onChange={(e) => { setQuery(e.target.value); setActive(0); show(true); }}
             onKeyDown={onKeyDown}
             className="block w-full bg-transparent text-[15px] font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-500 outline-none truncate"
           />
@@ -153,6 +184,9 @@ export function PlaceField({ type, label, placeholder, value, displayName, onCha
         )}
       </div>
 
+      {left === 'unmatched' && !value && (
+        <p role="alert" className="mt-1 text-[13px] text-red-700">No match for “{query}”. Choose a city or airport from the list.</p>
+      )}
       {locateError && <p role="alert" className="mt-1 text-[13px] text-red-700">{locateError}</p>}
 
       {showMenu && (

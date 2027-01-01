@@ -69,7 +69,7 @@ export function getSearchWindow(
   return { start: start > lead ? start : lead, end, isCustom };
 }
 
-function daysFromToday(days: number): string {
+export function daysFromToday(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return date.toISOString().split('T')[0];
@@ -104,9 +104,9 @@ export function getDateRanges(
   }
 
   if (flexibility === 'anytime') {
-    // Next 12 months — truly anytime
+    // This month and the next 11
     const ranges: DateRange[] = [];
-    for (let i = 1; i <= 12; i++) {
+    for (let i = 0; i < 12; i++) {
       let month = currentMonth + i;
       let year = currentYear;
       if (month > 12) {

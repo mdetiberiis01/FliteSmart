@@ -6,6 +6,12 @@
 /** One destination: 18 keeps every week of a season, and every third week of a year. */
 export const MAX_DATES_SINGLE = 18;
 
+/** One destination in the same country. */
+export const MAX_DATES_DOMESTIC = 16;
+
+/** Airlines sell seats about this many days ahead. Later dates would be paid for and come back empty. */
+export const BOOKABLE_DAYS = 330;
+
 /** Region or "anywhere": 6 dates for each of 6 destinations, 36 lookups at most. */
 export const MAX_DATES_PER_REGION_DESTINATION = 6;
 

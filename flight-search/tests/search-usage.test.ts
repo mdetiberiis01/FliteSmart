@@ -33,11 +33,11 @@ afterEach(() => vi.useRealTimers());
 const anytime = { origin: 'JFK', flexibility: 'anytime' as const };
 
 describe('paid lookups per search', () => {
-  it('uses at most 18 for one destination, and still covers all 12 months', async () => {
+  it('uses at most 18 for one destination, and still covers every month that can be booked', async () => {
     const { calls, orchestrateSearch } = await setup();
     await orchestrateSearch({ ...anytime, destination: 'LHR' });
     expect(calls).toHaveLength(18);
-    expect(new Set(calls.map((c) => c.url.searchParams.get('outbound_date')!.slice(0, 7))).size).toBe(12);
+    expect(new Set(calls.map((c) => c.url.searchParams.get('outbound_date')!.slice(0, 7))).size).toBe(11);
   });
 
   it('uses at most 36 for anywhere', async () => {
@@ -80,6 +80,43 @@ describe('paid lookups per search', () => {
   });
 });
 
+describe('dates searched', () => {
+  const datesFor = async (params: object) => {
+    const { calls, orchestrateSearch } = await setup();
+    await orchestrateSearch({ ...anytime, destination: 'LHR', ...params });
+    return calls.map((c) => c.url.searchParams.get('outbound_date')!).sort();
+  };
+
+  it('start this month, and stop where airlines stop selling', async () => {
+    const dates = await datesFor({});
+    expect(dates[0]).toBe('2027-01-05');
+    expect(dates.at(-1)! <= '2027-11-19').toBe(true); // 330 days ahead, less the 7-day trip
+    expect(dates.at(-1)!.slice(0, 7)).toBe('2027-11');
+  });
+
+  it('cover the whole period within one country', async () => {
+    const dates = await datesFor({ destination: 'LAX' });
+    expect(dates).toHaveLength(16);
+    expect(dates.at(-1)!.slice(0, 7)).toBe('2027-11');
+  });
+
+  it('still include an exact day however far ahead it is', async () => {
+    expect(await datesFor({ flexibility: 'custom', customDateStart: '2027-12-20', customDateEnd: '2027-12-20' })).toEqual(['2027-12-20']);
+  });
+});
+
+describe('the fare shown', () => {
+  it('is the cheapest, even when it has a stop', async () => {
+    const leg = flight.best_flights[0].flights[0];
+    const { orchestrateSearch } = await setup({ body: { best_flights: [
+      { ...flight.best_flights[0], price: 520 },
+      { ...flight.best_flights[0], price: 470, flights: [leg, leg] },
+    ] } });
+    const results = await orchestrateSearch({ ...anytime, destination: 'LHR' });
+    expect(results.every((r) => r.price === 470 && r.stops === 1)).toBe(true);
+  });
+});
+
 describe('fares kept for the route pages', () => {
   it('saves round-trip economy results only, with no extra lookups', async () => {
     const saveRouteFares = vi.fn();
@@ -99,21 +136,11 @@ describe('fares kept for the route pages', () => {
 });
 
 describe('retries', () => {
-  it('tries one nearby date when there are no flights', async () => {
+  it('pays once for a date with no flights', async () => {
     const { calls } = await setup({ body: { error: "Google Flights hasn't returned any results." } });
     const { searchFlights } = await import('@/lib/serpapi/flight-search');
     await searchFlights('JFK', 'LHR', '2027-03-02');
-    expect(calls.map((c) => c.url.searchParams.get('outbound_date'))).toEqual(['2027-03-02', '2027-03-04']);
-  });
-
-  it('reports the return date that was priced, not the one first asked for', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
-      const retried = new URL(input).searchParams.get('return_date') === '2027-03-11';
-      return new Response(JSON.stringify(retried ? flight : { error: 'no results' }));
-    }));
-    const { searchFlights } = await import('@/lib/serpapi/flight-search');
-    const { flights } = await searchFlights('JFK', 'LHR', '2027-03-02', '2027-03-09');
-    expect(flights[0].returnDate).toBe('2027-03-11');
+    expect(calls.map((c) => c.url.searchParams.get('outbound_date'))).toEqual(['2027-03-02']);
   });
 
   it('does not retry a failed request', async () => {

@@ -16,8 +16,10 @@ const MapInner = dynamic(() => import('./MapInner'), {
 interface Props {
   results: SearchResult[];
   origin: string;
+  cabinClass: string;
+  travelers: number;
 }
 
-export function DestinationMap({ results, origin }: Props) {
-  return <MapInner results={results} origin={origin} />;
+export function DestinationMap(props: Props) {
+  return <MapInner {...props} />;
 }

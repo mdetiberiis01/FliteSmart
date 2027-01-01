@@ -214,7 +214,8 @@ function matchingRegions(q: string): AutocompleteResult[] {
   const ql = q.toLowerCase().trim();
   const matches: AutocompleteResult[] = [];
   for (const [key, region] of Object.entries(REGIONS)) {
-    if (key.includes(ql) || region.label.toLowerCase().includes(ql)) {
+    // From the start of a word, so that "ric" finds Richmond and not Latin America.
+    if (` ${key}`.includes(` ${ql}`) || ` ${region.label.toLowerCase()}`.includes(` ${ql}`)) {
       matches.push({
         iataCode: '',
         name: region.label,
@@ -245,13 +246,9 @@ export async function GET(request: NextRequest) {
     index = builtInIndex();
   }
 
-  const results: AutocompleteResult[] = [];
-
-  if (type === 'destination') {
-    results.push(...matchingRegions(q));
-  }
-
-  results.push(...searchAirports(index, q, 8));
-
-  return NextResponse.json(results);
+  const airports = searchAirports(index, q, 8);
+  const regions = type === 'destination' ? matchingRegions(q) : [];
+  // Someone typing a code in capitals means that airport: MID is Merida, not the Middle East.
+  const isCode = airports[0]?.iataCode === q;
+  return NextResponse.json(isCode ? [...airports, ...regions] : [...regions, ...airports]);
 }

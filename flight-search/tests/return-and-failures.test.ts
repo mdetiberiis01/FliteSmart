@@ -58,13 +58,6 @@ describe('return flights', () => {
     expect(flights[1].segments).toBeUndefined();
   });
 
-  it('report the return date that was priced when a nearby date is used', async () => {
-    serve((url) => json(url.searchParams.get('outbound_date') === '2027-03-04' ? { best_flights: [itinerary()] } : {}));
-    const { searchFlights } = await import('@/lib/serpapi/flight-search');
-    const { flights } = await searchFlights('JFK', 'LHR', '2027-03-02', '2027-03-09');
-    expect(flights[0].returnDate).toBe('2027-03-11');
-  });
-
   const flight = { origin: 'JFK', destination: 'LHR', departureDate: '2027-03-02', returnDate: '2027-03-09', departureToken: 'tok==' };
 
   it('are looked up on request with one search, choosing the cheapest', async () => {

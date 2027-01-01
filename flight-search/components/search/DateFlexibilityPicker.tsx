@@ -1,7 +1,13 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { SearchParams } from '@/types/search';
-import { DateCalendar } from './DateCalendar';
+
+// Only needed for "Set dates", so it loads when that is chosen.
+const DateCalendar = dynamic(() => import('./DateCalendar').then((m) => m.DateCalendar), {
+  ssr: false,
+  loading: () => <div className="h-[278px]" />,
+});
 
 type Flexibility = SearchParams['flexibility'];
 

@@ -4,11 +4,13 @@ import { SearchParams, SearchResult, PricePoint } from '@/types/search';
 import { resolveDestination } from '../geo/resolve-destination';
 import { resolveRegionAirports } from '../geo/region-map';
 import { getAirportInfo } from '../geo/airport-lookup';
-import { getDateRanges, generateSearchDates, getSearchWindow, isExactDate, DateRange } from './date-ranges';
+import { daysFromToday, getDateRanges, generateSearchDates, getSearchWindow, isExactDate, DateRange } from './date-ranges';
 import { mergeAndDeduplicateResults } from './result-merger';
 import {
   ALERT_DATES_PER_DAY_REGION,
   ALERT_DATES_PER_DAY_SINGLE,
+  BOOKABLE_DAYS,
+  MAX_DATES_DOMESTIC,
   MAX_DATES_PER_REGION_DESTINATION,
   MAX_DATES_SINGLE,
   SEARCH_REUSE_SECONDS,
@@ -401,7 +403,7 @@ async function searchFlightsWithFallback(
 ): Promise<ProviderReply & { dataSource: DataSource }> {
   const providers: [DataSource, () => Promise<ProviderReply>][] = [
     ['tequila', () => searchFlightsTequila(origin, destination, departureDate, returnDate, cabinClass, exactDate)],
-    ['serpapi', () => searchFlights(origin, destination, departureDate, returnDate, cabinClass, reuseSeconds, exactDate)],
+    ['serpapi', () => searchFlights(origin, destination, departureDate, returnDate, cabinClass, reuseSeconds)],
     ['amadeus', async () => ({
       flights: mapAmadeusOffers(
         await getFlightOffers(origin, destination, departureDate, returnDate, 1, cabinClass), departureDate, returnDate
@@ -515,7 +517,10 @@ export async function orchestrateSearch(
 
   if (isMockMode()) {
     console.log('[search] MOCK MODE — returning sample data, no API calls made');
-    const dateRanges = getDateRanges(flexibility, customDateStart, customDateEnd);
+    // Sample flights leave on a fixed day of the month, which may have passed in this one.
+    const allRanges = getDateRanges(flexibility, customDateStart, customDateEnd);
+    const laterRanges = allRanges.filter((range) => range.start > daysFromToday(0));
+    const dateRanges = laterRanges.length ? laterRanges : allRanges;
     const demoResults = makeDemoResults(origin, destinationCodes, dateRanges, tripDays, cabinClass);
     onBatch?.(demoResults);
     return demoResults;
@@ -526,18 +531,23 @@ export async function orchestrateSearch(
 
   const isMultiDest = !!resolveRegionAirports(destination) || destinationCodes.length > 1;
   const allResults: SearchResult[] = [];
-  // Every fare, because the best result is not always the cheapest: it counts a stop as $60.
+  // Every fare found, not only the cheapest one shown.
   const foundFares: FoundFare[] = [];
 
   // Single-dest: weekly scan, thinned to MAX_DATES_SINGLE for long windows. Results show one
   // card per month, so every month in the window still gets at least one date.
   // Multi-dest: monthly scan, thinned to MAX_DATES_PER_REGION_DESTINATION.
-  // Domestic routes: cap at 16 dates (4 months) — people book domestic closer in than
-  // international, and 4 months gives a useful price curve without excessive API calls.
+  // Domestic routes: thinned to MAX_DATES_DOMESTIC, across the whole window.
   const isDomestic = !isMultiDest && isDomesticRoute(origin, destinationCodes[0] ?? '');
   let searchDates = generateSearchDates(flexibility, customDateStart, customDateEnd, isMultiDest ? 28 : 7);
-  if (isDomestic) searchDates = searchDates.slice(0, 16);
-  searchDates = spreadDates(searchDates, isMultiDest ? MAX_DATES_PER_REGION_DESTINATION : MAX_DATES_SINGLE);
+  if (!exactDate) {
+    const lastBookable = daysFromToday(BOOKABLE_DAYS - (isOneWay ? 0 : tripDays));
+    searchDates = searchDates.filter((date) => date <= lastBookable);
+  }
+  searchDates = spreadDates(
+    searchDates,
+    isMultiDest ? MAX_DATES_PER_REGION_DESTINATION : isDomestic ? MAX_DATES_DOMESTIC : MAX_DATES_SINGLE
+  );
   if (options.alertDay !== undefined) {
     // Alerts run every day, so each run checks the next few dates instead of all of them.
     searchDates = rotateDates(searchDates, isMultiDest ? ALERT_DATES_PER_DAY_REGION : ALERT_DATES_PER_DAY_SINGLE, options.alertDay);
@@ -546,6 +556,7 @@ export async function orchestrateSearch(
 
   // Region/multi-destination: airports are ordered by country diversity, so the first 6 span
   // different cities. Results show the cheapest flight per destination and month.
+  const window = getSearchWindow(flexibility, customDateStart, customDateEnd);
   const targets = destinationCodes.slice(0, isMultiDest ? 6 : 1);
   const withinBudget = (r: SearchResult) => !maxBudget || maxBudget <= 0 || r.price <= maxBudget;
   let checked = 0;
@@ -577,7 +588,8 @@ export async function orchestrateSearch(
           );
           if (finished) return;
           if (!failed) checked++;
-          const best = flights[0];
+          // Kiwi also looks at the two days after each date, which can run past the last day chosen.
+          const best = flights.find((f) => dataSource !== 'tequila' || !window || f.departureDate <= window.end);
           if (!best) return;
           if (dataSource === 'serpapi') foundFares.push(...flights.map((f) => ({ ...f, origin, destination: destCode })));
           const result = buildResult(origin, destCode, best, pricePoints, dataSource);

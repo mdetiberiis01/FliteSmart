@@ -33,7 +33,7 @@ export function CitySlideshow({ city, tick, playing }: Props) {
           ref={catchUp}
           data-photo={photo.id}
           src={photoUrl(photo.id, 800)}
-          srcSet={`${photoUrl(photo.id, 400)} 400w, ${photoUrl(photo.id, 800)} 800w`}
+          srcSet={`${photoUrl(photo.id, 400)} 400w, ${photoUrl(photo.id, 560)} 560w, ${photoUrl(photo.id, 800)} 800w`}
           sizes="(min-width: 1200px) 370px, (min-width: 1024px) 33vw, 50vw"
           alt=""
           loading="lazy"

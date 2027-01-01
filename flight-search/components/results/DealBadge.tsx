@@ -5,7 +5,7 @@ interface Props {
   percent: number | null;
 }
 
-const RATINGS = {
+export const RATINGS = {
   great: { label: 'Great deal', color: 'bg-emerald-50 text-emerald-800' },
   good: { label: 'Good deal', color: 'bg-emerald-50 text-emerald-800' },
   fair: { label: 'Fair price', color: 'bg-slate-100 text-slate-700' },
