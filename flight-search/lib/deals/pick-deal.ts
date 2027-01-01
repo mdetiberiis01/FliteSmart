@@ -1,12 +1,10 @@
-import type { FlightResult } from '../serpapi/flight-search';
-
 /** With fewer dates than this to compare, the typical price isn't worth quoting. */
-export const MIN_DATES = 6;
+export const MIN_DATES = 5;
 /** A fare has to be this far below the typical one to be called a deal. */
 export const MIN_PERCENT_BELOW = 15;
 
-export interface PickedDeal {
-  fare: FlightResult;
+export interface PickedDeal<Fare> {
+  fare: Fare;
   /** The middle price across every date found. */
   typicalPrice: number;
   percentBelow: number;
@@ -19,7 +17,7 @@ function median(prices: number[]): number {
 }
 
 /** The cheapest date for one trip, if it really is well below what the other dates cost. */
-export function pickDeal(fares: FlightResult[]): PickedDeal | null {
+export function pickDeal<Fare extends { price: number }>(fares: Fare[]): PickedDeal<Fare> | null {
   if (fares.length < MIN_DATES) return null;
   const fare = fares.reduce((a, b) => (b.price < a.price ? b : a));
   const typicalPrice = Math.round(median(fares.map((f) => f.price)));

@@ -14,6 +14,9 @@ const API_URL = 'https://api.travelpayouts.com/aviasales/v3/grouped_prices';
 const REUSE_SECONDS = 20 * 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Days away: exactly this many, or anything in a range. */
+type TripLength = number | { min: number; max: number };
+
 interface Offer {
   origin_airport: string;
   destination_airport: string;
@@ -57,7 +60,7 @@ function toLeg(leg: TicketLeg, stops: number, airlineCode: string): FlightLeg {
   };
 }
 
-function toFlight(offer: Offer, origin: string, destination: string, tripDays: number | undefined, now: Date): FlightResult | null {
+function toFlight(offer: Offer, origin: string, destination: string, trip: TripLength | undefined, now: Date): FlightResult | null {
   if (!(offer.price > 0) || !offer.link || !offer.departure_at || !offer.airline) return null;
   const link = new URL(offer.link, 'https://www.aviasales.com');
   const ticket = link.searchParams.get('t') ?? '';
@@ -66,7 +69,9 @@ function toFlight(offer: Offer, origin: string, destination: string, tripDays: n
   if (!legs || !isFresh(foundOn, now)) return null;
 
   const departureDate = offer.departure_at.slice(0, 10);
-  const returnDate = tripDays === undefined ? undefined : addDays(departureDate, tripDays);
+  const returnDate = trip === undefined ? undefined
+    : typeof trip === 'number' ? addDays(departureDate, trip) : offer.return_at?.slice(0, 10);
+  if (trip !== undefined && !returnDate) return null;
   // Also drops other airports in the same city, because results name the airports searched for.
   if (!ticketFits(ticket, { origin, destination, departureDate, returnDate })) return null;
 
@@ -86,13 +91,13 @@ function toFlight(offer: Offer, origin: string, destination: string, tripDays: n
 
 /**
  * The cheapest recent fare for each departure date in a month (YYYY-MM), keeping only trips of
- * exactly `tripDays`, or one-way flights when it is left out. Empty if Aviasales can't answer.
+ * the given length, or one-way flights when it is left out. Empty if Aviasales can't answer.
  */
 export async function findAviasalesFares(
   origin: string,
   destination: string,
   month: string,
-  tripDays?: number
+  trip?: TripLength
 ): Promise<FlightResult[]> {
   const token = process.env.AVIASALES_TOKEN?.trim();
   if (!token) return [];
@@ -103,9 +108,10 @@ export async function findAviasalesFares(
   url.searchParams.set('departure_at', month);
   url.searchParams.set('currency', 'usd');
   url.searchParams.set('market', 'us');
-  if (tripDays !== undefined) {
-    url.searchParams.set('min_trip_duration', String(tripDays));
-    url.searchParams.set('max_trip_duration', String(tripDays));
+  if (trip !== undefined) {
+    const { min, max } = typeof trip === 'number' ? { min: trip, max: trip } : trip;
+    url.searchParams.set('min_trip_duration', String(min));
+    url.searchParams.set('max_trip_duration', String(max));
   }
 
   try {
@@ -120,7 +126,7 @@ export async function findAviasalesFares(
     }
     const now = new Date();
     return Object.values(body.data)
-      .map((offer) => toFlight(offer, origin, destination, tripDays, now))
+      .map((offer) => toFlight(offer, origin, destination, trip, now))
       .filter((flight) => flight !== null);
   } catch (err) {
     console.error('[aviasales]', err);
