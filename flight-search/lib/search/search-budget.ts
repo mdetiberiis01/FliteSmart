@@ -36,9 +36,13 @@ export const ALERT_DATES_PER_DAY_REGION = 1;
 /**
  * Lookups one daily alert run may use across everyone's alerts: 5 cities, or 2 regions and a city.
  * That is about 450 a month, which leaves over half the plan for searches on the site.
- * Alerts that do not fit wait, and go first the next day.
+ * People who watch the same trip share its lookups. Alerts that do not fit wait their turn.
  */
 export const ALERT_LOOKUPS_PER_RUN = 15;
+
+/** Active alerts one person may have. Someone who hasn't confirmed their email yet gets fewer. */
+export const MAX_ALERTS_PER_PERSON = 10;
+export const MAX_ALERTS_UNCONFIRMED = 3;
 
 /** Lookups one alert check uses, given how many airports its destination covers. */
 export function alertCheckCost(airportCount: number): number {
@@ -53,8 +57,6 @@ export const VISITOR_LOOKUPS_PER_DAY = 40;
 export const SIGNED_IN_LOOKUPS_PER_DAY = 80;
 /** People who share an internet connection also share this many times one person's limit. */
 export const NETWORK_MULTIPLE = 3;
-/** Fares on the homepage are counted apart from searches: 2 starting airports a day, at 10 lookups each. */
-export const HOMEPAGE_LOOKUPS_PER_DAY = 20;
 /** All visitors together, in one SerpApi billing month. */
 export const SITE_LOOKUPS_PER_MONTH = 750;
 /** Visitors' searches also stop once the plan has only this many lookups left, to keep alerts running. */

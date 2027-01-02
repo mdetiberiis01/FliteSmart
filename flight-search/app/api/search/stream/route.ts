@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { after, NextRequest } from 'next/server';
 import { orchestrateSearch, SearchCoverage } from '@/lib/search/orchestrator';
 import { PROVIDERS_DOWN_MESSAGE, SEARCH_ERROR_MESSAGE } from '@/lib/search/messages';
 import { limitsFor } from '@/lib/search/lookup-limits';
@@ -27,10 +27,19 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const limits = await limitsFor(req, 'search');
+  // Set when the visitor closes the page or searches again, so that no more lookups are paid for.
+  const left = new AbortController();
+  req.signal.addEventListener('abort', () => left.abort());
+  const limits = await limitsFor(req, left.signal);
   const encoder = new TextEncoder();
 
+  // Vercel may stop a search once its visitor leaves. Lookups already sent are paid for either way,
+  // so this keeps it running until their prices are saved for the next person who asks.
+  const ended = Promise.withResolvers<void>();
+  after(ended.promise);
+
   const stream = new ReadableStream({
+    cancel() { left.abort(); },
     async start(controller) {
       const send = (payload: object) => {
         try {
@@ -63,7 +72,9 @@ export async function POST(req: NextRequest) {
         console.error('[search/stream]', err);
         send({ error: SEARCH_ERROR_MESSAGE });
       } finally {
-        controller.close();
+        ended.resolve();
+        // Closing throws if the visitor already left.
+        if (!left.signal.aborted) controller.close();
       }
     },
   });

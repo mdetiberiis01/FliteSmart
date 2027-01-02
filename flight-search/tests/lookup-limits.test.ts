@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { billingMonthStart, networkOf } from '@/lib/search/lookup-limits';
+import { billingMonthStart } from '@/lib/search/lookup-limits';
+import { networkOf } from '@/lib/utils/visitor-network';
 
 type Args = Record<string, string | number | boolean>;
 interface Row { id: number; key: string; kind: string; person: string; network: string; charged: boolean; reusable: boolean }
@@ -146,6 +147,42 @@ describe('search limits', () => {
     expect(rows.every((r) => !r.charged && !r.reusable)).toBe(true);
   });
 
+  it('start no more lookups once the visitor has left', async () => {
+    const visitor = new AbortController();
+    answer = () => { visitor.abort(); return flight(); };
+    const { limitsFor } = await import('@/lib/search/lookup-limits');
+    const { searchFlights } = await import('@/lib/serpapi/flight-search');
+    const limits = await limitsFor(new NextRequest('http://localhost/'), visitor.signal);
+    await limits.run(async () => {
+      expect((await searchFlights('JFK', 'LHR', '2027-03-02')).flights).toHaveLength(1);
+      expect((await searchFlights('JFK', 'LHR', '2027-03-09')).failed).toBe(true);
+    });
+    expect(paid).toHaveLength(1);
+    expect(rows).toMatchObject([{ charged: true, reusable: true }]);
+  });
+
+  it('notice when a search page is closed', async () => {
+    vi.stubEnv('AVIASALES_TOKEN', 'token');
+    const reply = fetch;
+    let closePage = () => {};
+    // The visitor leaves while Aviasales, which is free and asked first, is still answering.
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      if (!input.includes('travelpayouts')) return reply(input);
+      closePage();
+      return Response.json({ success: true, data: {} });
+    }));
+    const { POST } = await import('@/app/api/search/stream/route');
+    const ended = (await import('next/server')).after as unknown as ReturnType<typeof vi.fn>;
+    const page = new AbortController();
+    closePage = () => page.abort();
+    const { body } = await POST(new NextRequest('http://localhost/api/search/stream', {
+      method: 'POST', signal: page.signal, body: JSON.stringify({ origin: 'JFK', destination: 'LHR', flexibility: 'anytime' }),
+    }));
+    await ended.mock.calls.at(-1)![0];
+    expect(paid).toHaveLength(0);
+    await body?.cancel().catch(() => {});
+  });
+
   it('leave searches working when the database is down', async () => {
     databaseDown = true;
     expect((await search()).end).toEqual({ done: true });
@@ -159,11 +196,7 @@ describe('search limits', () => {
     expect(rows).toHaveLength(0);
   });
 
-  it('cover return flights, and count homepage fares apart from searches', async () => {
-    const trending = (await import('@/app/api/trending-flights/route')).GET;
-    const home = (origin: string) => trending(new NextRequest(`http://localhost/api/trending-flights?origin=${origin}`, { headers: { 'x-real-ip': '203.0.113.7' } }));
-    await home('BOS');
-    expect(rows.every((r) => r.kind === 'homepage')).toBe(true);
+  it('cover return flights', async () => {
     plan.total_searches_left = 1;
     vi.setSystemTime(new Date('2027-01-10T18:02:00Z'));
     const { POST } = await import('@/app/api/search/return/route');

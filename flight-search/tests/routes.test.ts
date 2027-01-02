@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   rows: [] as { id: string; user_id: string }[],
   getActiveAlerts: vi.fn(),
   orchestrateSearch: vi.fn(),
+  saveAlert: vi.fn(),
 }));
 
 vi.mock('@supabase/supabase-js', () => ({
@@ -26,7 +27,7 @@ vi.mock('@supabase/supabase-js', () => ({
   }),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/lib/supabase/alerts', () => ({ getActiveAlerts: mocks.getActiveAlerts, claimCheck: async () => true, recordSeenPrice: vi.fn(), markAlerted: vi.fn(), saveAlert: vi.fn() }));
+vi.mock('@/lib/supabase/alerts', () => ({ getActiveAlerts: mocks.getActiveAlerts, claimChecks: async (ids: string[]) => ids, recordChecked: vi.fn(), markAlerted: vi.fn(), getConfirmedEmail: async () => 'a@example.com', saveAlert: mocks.saveAlert, AlertLimitError: class extends Error {} }));
 vi.mock('@/lib/search/orchestrator', () => ({ orchestrateSearch: mocks.orchestrateSearch, isMockMode: () => false }));
 vi.mock('@/lib/resend/send-alert-email', () => ({ sendAlertEmail: vi.fn() }));
 
@@ -90,6 +91,36 @@ describe('PATCH /api/alerts', () => {
   });
 });
 
+describe('POST /api/alerts', () => {
+  const post = async (token: string | undefined, body: object = {}) => {
+    const { POST } = await import('@/app/api/alerts/route');
+    return POST(new NextRequest('http://x/api/alerts', {
+      method: 'POST',
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      body: JSON.stringify({ origin: 'JFK', destination: 'LHR', maxPrice: 300, tripDays: 7, ...body }),
+    }));
+  };
+  const signedIn = { data: { user: { id: 'ann', email: 'ann@example.com' } }, error: null };
+
+  it('needs a sign-in, whatever account the request names', async () => {
+    expect((await post(undefined, { userId: 'ann', email: 'ann@example.com' })).status).toBe(401);
+    expect(mocks.saveAlert).not.toHaveBeenCalled();
+  });
+
+  it("saves to the signed-in person's own account and address", async () => {
+    mocks.getUser.mockResolvedValue(signedIn);
+    expect((await post('valid', { userId: 'bob', email: 'bob@example.com' })).status).toBe(200);
+    expect(mocks.saveAlert).toHaveBeenCalledWith(expect.objectContaining({ user_id: 'ann', email: 'ann@example.com' }), 10);
+  });
+
+  it('refuses an alert that could not be searched', async () => {
+    mocks.getUser.mockResolvedValue(signedIn);
+    for (const bad of [{ origin: 'x' }, { destination: '' }, { maxPrice: -1 }, { tripDays: 500 }]) {
+      expect((await post('valid', bad)).status).toBe(400);
+    }
+  });
+});
+
 describe('GET /api/alerts/check', () => {
   const check = async (authorization?: string) => {
     const { GET } = await import('@/app/api/alerts/check/route');
@@ -111,9 +142,9 @@ describe('GET /api/alerts/check', () => {
 
   it("searches the alert's own dates and trip length", async () => {
     vi.stubEnv('CRON_SECRET', 's3cret');
-    mocks.getActiveAlerts.mockResolvedValue([{ id: 'a', email: 'a@example.com', origin: 'JFK', destination: 'LHR', max_price: 300, flexibility: 'summer', trip_days: 10 }]);
+    mocks.getActiveAlerts.mockResolvedValue([{ id: 'a', user_id: 'ann', email: 'a@example.com', origin: 'JFK', destination: 'LHR', max_price: 300, flexibility: 'summer', trip_days: 10 }]);
     await check('Bearer s3cret');
     expect(mocks.orchestrateSearch.mock.calls[0][0]).toMatchObject({ flexibility: 'summer', tripDays: 10 });
-    expect(mocks.orchestrateSearch.mock.calls[0][2]).toEqual({ alertDay: expect.any(Number) });
+    expect(mocks.orchestrateSearch.mock.calls[0][2]).toMatchObject({ alertDay: expect.any(Number) });
   });
 });

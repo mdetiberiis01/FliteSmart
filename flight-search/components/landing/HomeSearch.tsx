@@ -21,11 +21,11 @@ export function HomeSearch() {
 
   function handleTrendingSelect(dest: TrendingDest) {
     // Go straight to this exact fare
-    if (dest.origin && (dest.bookingUrl || dest.aviasalesTicket)) {
+    if (dest.origin && dest.departureDate) {
       const { main } = getBookingLinks({
         origin: dest.origin,
         destination: dest.destinationCode ?? '',
-        departureDate: dest.departureDate ?? '',
+        departureDate: dest.departureDate,
         returnDate: dest.returnDate,
         segments: dest.segments,
         aviasalesTicket: dest.aviasalesTicket,

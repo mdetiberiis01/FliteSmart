@@ -25,7 +25,6 @@ export interface TrendingDest {
   destinationCode?: string;
   price?: number;
   tag?: string;
-  bookingUrl?: string;
   segments?: FlightSegment[];
   aviasalesTicket?: string;
   departureDate?: string;
@@ -108,7 +107,7 @@ export function TrendingDestinations({ onSelect, origin, originName }: Props) {
         </button>
       </div>
       <p className="mt-1 mb-5 text-[15px] text-slate-600">
-        {live ? `Round trips ${guessedFrom ? `from ${guessedFrom} ` : ''}for one week. Prices were checked in the last few days and can change.` : 'Pick a city to see its cheapest dates.'}
+        {live ? `Round trips ${guessedFrom ? `from ${guessedFrom} ` : ''}for one week. Prices were checked in the last week and can change.` : 'Pick a city to see its cheapest dates.'}
         {guessedFrom && ' For fares from your airport, fill in “From” above.'}
         {live && hasBookingPartner() && ' Some open on Aviasales, where we may earn a commission if you book.'}
       </p>

@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     }
 
     let coverage: SearchCoverage | undefined;
-    const limits = await limitsFor(request, 'search');
+    const limits = await limitsFor(request);
     const results = await limits.run(() => orchestrateSearch(body, undefined, { onCoverage: (c) => { coverage = c; } }));
     const limit = limits.reached();
     if (limit) return NextResponse.json({ results, limit }, { headers: limits.headers });

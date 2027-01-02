@@ -1,22 +1,10 @@
-import { Resend } from 'resend';
 import { escapeHtml } from '@/lib/utils/escape-html';
 import { pauseLinks } from '@/lib/alerts/pause-link';
 import type { AlertDecision } from '@/lib/alerts/rules';
 import type { PriceAlert } from '@/lib/supabase/alerts';
 import type { SearchResult } from '@/types/search';
 import { getBookingLinks } from '../booking/booking-link';
-
-/** Resend reports a refused email in its reply instead of throwing. */
-async function send(email: Parameters<Resend['emails']['send']>[0]) {
-  const { error } = await getResend().emails.send(email);
-  if (error) throw new Error(`Email was not sent: ${error.message}`);
-}
-
-function getResend() {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error('RESEND_API_KEY is not set');
-  return new Resend(apiKey);
-}
+import { sendEmail } from './send';
 
 const FROM = 'FliteSmart <alerts@flitesmart.com>';
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://www.flitesmart.com';
@@ -311,34 +299,8 @@ function buildAlertEmailHtml(
 </html>`;
 }
 
-export async function sendConfirmationEmail(to: string, confirmationUrl: string) {
-  await send({
-    from: 'FliteSmart <noreply@flitesmart.com>',
-    to,
-    subject: 'Confirm Your Email - FliteSmart',
-    html: `
-      <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #111; padding: 32px 24px;">
-        <div style="margin-bottom: 32px;">
-          <span style="font-size: 18px; font-weight: 700; letter-spacing: -0.5px; color: #2440e6;">FliteSmart</span>
-        </div>
-        <h1 style="font-size: 22px; font-weight: 700; margin: 0 0 12px;">Confirm your email address</h1>
-        <p style="color: #555; font-size: 15px; line-height: 1.6; margin: 0 0 28px;">
-          Thanks for signing up for FliteSmart. To finish creating your account, please confirm your email address by clicking the button below.
-        </p>
-        <a href="${confirmationUrl}" style="display: inline-block; padding: 14px 28px; background: #2440e6; color: #fff; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 15px; margin-bottom: 32px;">
-          Confirm my email
-        </a>
-        <hr style="border: none; border-top: 1px solid #eee; margin: 0 0 24px;" />
-        <p style="color: #999; font-size: 13px; line-height: 1.5; margin: 0;">
-          If you did not create a FliteSmart account, you can safely ignore this email.
-        </p>
-      </div>
-    `,
-  });
-}
-
 /** Emails the person about the flight an alert found. Throws if the email was not accepted. */
-export async function sendAlertEmail(alert: PriceAlert, decision: NonNullable<AlertDecision>) {
+export async function sendAlertEmail(alert: PriceAlert, to: string, decision: NonNullable<AlertDecision>) {
   const { result } = decision;
   const originName = alert.origin_name || alert.origin;
   const route = `${originName} → ${result.destinationName || alert.destination}`;
@@ -349,9 +311,9 @@ export async function sendAlertEmail(alert: PriceAlert, decision: NonNullable<Al
     : `This is within your ${target} target.`;
   const links = pauseLinks(APP_URL, alert.id!);
 
-  await send({
+  await sendEmail({
     from: FROM,
-    to: alert.email,
+    to,
     subject: isDeal
       ? `Deal: ${route} is ${decision.percentBelow}% below average`
       : `Price alert: ${route} now $${result.price.toLocaleString()}`,

@@ -115,6 +115,11 @@ export const getRouteFares = cache((route: CityRoute) =>
   loadRouteFares(route.from.airports, route.to.airports, currentHour())
 );
 
+/** Current saved fares from one airport to several, cheapest first. */
+export function getSavedFares(origin: string, destinations: string[]): Promise<RouteFare[]> {
+  return loadRouteFares([origin], destinations, currentHour());
+}
+
 const loadPairSummaries = unstable_cache(
   async (_hour: number): Promise<AirportPairSummary[]> => {
     if (!isConfigured()) return [];
