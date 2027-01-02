@@ -61,6 +61,22 @@ export function decideAlert(alert: AlertState, results: SearchResult[], now = ne
   return deal && isNews(alert, deal.result.price, now) ? { kind: 'deal', ...deal } : null;
 }
 
+type CheckTimes = {
+  created_at?: string;
+  last_checked_at?: string | null;
+  last_attempted_at?: string | null;
+};
+
+/** When an alert last had a turn. A new one has waited since it was made, so it can't jump ahead. */
+export function waitingSince(alert: CheckTimes): string {
+  return alert.last_attempted_at ?? alert.last_checked_at ?? alert.created_at ?? '';
+}
+
+/** True when the last check was started but no prices came back. */
+export function lastCheckFailed({ last_attempted_at: started, last_checked_at: checked }: CheckTimes): boolean {
+  return Boolean(started) && (!checked || Date.parse(checked) < Date.parse(started!));
+}
+
 interface AlertTrip {
   origin: string;
   destination: string;
@@ -73,11 +89,15 @@ interface AlertTrip {
 
 /** True when two alerts would watch the same trip at the same price. Dates may come back as timestamps. */
 export function isSameAlert(a: AlertTrip, b: AlertTrip): boolean {
-  const key = (alert: AlertTrip) => JSON.stringify([
-    alert.origin, alert.destination, Number(alert.max_price), alert.flexibility ?? null, alert.trip_days ?? null,
+  return tripKey(a) === tripKey(b) && Number(a.max_price) === Number(b.max_price);
+}
+
+/** The same for every alert that one search can answer. */
+export function tripKey(alert: Omit<AlertTrip, 'max_price'>): string {
+  return JSON.stringify([
+    alert.origin, alert.destination, alert.flexibility ?? 'anytime', alert.trip_days ?? null,
     alert.custom_date_start?.slice(0, 10) ?? null, alert.custom_date_end?.slice(0, 10) ?? null,
   ]);
-  return key(a) === key(b);
 }
 
 const FLEXIBILITIES = ['anytime', 'spring', 'summer', 'fall', 'winter', 'custom'];

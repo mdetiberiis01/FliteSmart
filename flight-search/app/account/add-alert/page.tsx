@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { getUser } from '@/lib/supabase/auth';
+import { authHeader } from '@/lib/supabase/auth-header';
 import { OriginInput } from '@/components/search/OriginInput';
 import { DestinationInput } from '@/components/search/DestinationInput';
 import { DateFlexibilityPicker } from '@/components/search/DateFlexibilityPicker';
@@ -54,14 +55,12 @@ function AddAlertContent() {
     try {
       const res = await fetch('/api/alerts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...await authHeader() },
         body: JSON.stringify({
-          email: user.email,
           origin,
           originName,
           destination,
           maxPrice: Number(maxPrice),
-          userId: user.id,
           flexibility,
           customDateStart: flexibility === 'custom' ? customDateStart : undefined,
           customDateEnd: flexibility === 'custom' ? customDateEnd : undefined,

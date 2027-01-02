@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid flight' }, { status: 400 });
   }
 
-  const limits = await limitsFor(req, 'search');
+  const limits = await limitsFor(req);
   try {
     const found = await limits.run(() => findReturnFlight({ origin, destination, departureDate, returnDate, departureToken, cabinClass }));
     if (!found) return NextResponse.json({ error: 'No return flights found' }, { status: 404, headers: limits.headers });

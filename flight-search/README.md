@@ -89,3 +89,7 @@ Visitors' paid lookups are limited, with the numbers in `lib/search/search-budge
 A search that a saved reply answers isn't counted. Past a limit, searches use free Aviasales fares and saved replies only. Counts are in the `paid_lookups` table, so **the limits are off until `supabase/migrations/0004_paid_lookups.sql` has been run**.
 
 A combo takes the cheapest flight for each date, prices hotels for the nights it gives, and ranks by the total. Hotels are priced as rooms of two, and only those that guests rate 3.5 or higher are shown. View hotel opens the same hotel, dates and guests on Google Hotels, and pays no commission.
+
+## Price alerts and sign-up
+
+The daily run (`/api/alerts/check`, noon UTC) checks each trip once, however many people watch it, and emails `ALERTS_OWNER_EMAIL` when prices or emails fail. Without that setting it writes to hello@flitesmart.com. Limits on alerts are in `lib/search/search-budget.ts`, and on sign-up emails in `lib/auth/signup-limits.ts`. The sign-up limits need migration `0005_signup_limits_and_alert_checks.sql`.

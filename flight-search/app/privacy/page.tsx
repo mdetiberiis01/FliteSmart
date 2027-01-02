@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // Keep this true to the code. Update it when the site starts to collect or share something new.
 export default function PrivacyPage() {
   return (
-    <TextPage title="Privacy" updated="January 1, 2027">
+    <TextPage title="Privacy" updated="January 2, 2027">
       <p>You can search FliteSmart without an account. This page says what we collect, why, and who else handles it. We don’t sell your information or show ads.</p>
 
       <h2>What we collect</h2>
@@ -19,6 +19,7 @@ export default function PrivacyPage() {
         <li><strong>Price alerts:</strong> the route, dates, trip length and target price, plus when we last checked and emailed you.</li>
         <li><strong>Saved flights:</strong> the details of each flight you save.</li>
         <li><strong>Search limits:</strong> each search costs us money, so we count them. We store a code made from your internet address, and from your account or a random visitor number. We don’t store the address itself. These records are deleted after about two months.</li>
+        <li><strong>Sign-up limits:</strong> to stop people from sending sign-up emails to strangers, we count them. We store codes made from the email address and the internet address, and delete them after about two days.</li>
         <li><strong>Page views:</strong> we count visits with Vercel Web Analytics, which uses no cookies. We remove everything after the page’s address, so it doesn’t receive your searches.</li>
       </ul>
       <p>We also keep the fares that searches find, such as “New York to London, March 2, $587”. They aren’t linked to the person who searched, and they appear on our public route pages.</p>

@@ -1,13 +1,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import type { LimitReached } from '@/types/limits';
 import { getSerpApiPlan } from '../serpapi/account';
+import { keyedHash, networkHash } from '../utils/visitor-network';
 import { within } from '../utils/within';
 import { getSupabaseAdmin } from '../supabase/client';
 import { getRequestUser } from '../supabase/request-auth';
 import {
-  HOMEPAGE_LOOKUPS_PER_DAY, LOOKUPS_KEPT_FOR_ALERTS, NETWORK_MULTIPLE,
+  LOOKUPS_KEPT_FOR_ALERTS, NETWORK_MULTIPLE,
   SIGNED_IN_LOOKUPS_PER_DAY, SITE_LOOKUPS_PER_MONTH, VISITOR_LOOKUPS_PER_DAY,
 } from './search-budget';
 
@@ -17,10 +18,10 @@ import {
  * hard stop, so this can't run up a bill.
  */
 
-type Kind = 'search' | 'homepage';
+/** The table also holds older rows of other kinds, which are counted apart. */
+const KIND = 'search';
 
 interface Visit {
-  kind: Kind;
   person: string;
   network: string;
   signedIn: boolean;
@@ -28,6 +29,7 @@ interface Visit {
   siteLimit: number;
   siteResetsAt?: string;
   reached?: LimitReached;
+  left?: AbortSignal;
 }
 
 const COOKIE = 'fs_visitor';
@@ -43,22 +45,6 @@ export class LookupLimitError extends Error {
   constructor(scope: LimitReached['scope']) {
     super(`lookup limit reached: ${scope}`);
   }
-}
-
-/** Addresses, visitor ids and account ids are only ever stored as keyed hashes. */
-function hash(value: string): string {
-  return createHmac('sha256', process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').update(value).digest('base64url').slice(0, 24);
-}
-
-/** One home or office. An IPv6 connection hands out many addresses that share their first four groups. */
-export function networkOf(address: string): string {
-  if (!address.includes(':') || address.includes('.')) return address.split(':').pop()!;
-  const [start, end] = address.toLowerCase().split('::');
-  const head = start ? start.split(':') : [];
-  const tail = end ? end.split(':') : [];
-  const gap = end === undefined ? 0 : Math.max(0, 8 - head.length - tail.length);
-  const groups = [...head, ...Array<string>(gap).fill('0'), ...tail];
-  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':');
 }
 
 /** The day one month before a renewal date, which is when the current billing month began. */
@@ -77,8 +63,11 @@ export interface Limits {
   headers: Record<string, string>;
 }
 
-/** Works out who is searching. People who are signed in get more lookups. */
-export async function limitsFor(req: NextRequest, kind: Kind): Promise<Limits> {
+/**
+ * Works out who is searching. People who are signed in get more lookups. No new lookup starts once
+ * `left` says that the visitor has gone.
+ */
+export async function limitsFor(req: NextRequest, left?: AbortSignal): Promise<Limits> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return { run: (work) => work(), reached: () => undefined, headers: {} };
   }
@@ -86,14 +75,12 @@ export async function limitsFor(req: NextRequest, kind: Kind): Promise<Limits> {
   const known = req.cookies.get(COOKIE)?.value;
   const visitor = known && /^[0-9a-f-]{36}$/.test(known) ? known : randomUUID();
   const [account, plan] = await Promise.all([within(DB_TIMEOUT_MS, getRequestUser(req)), getSerpApiPlan()]);
-  // Vercel sets this header itself, so a visitor can't choose what it says.
-  const address = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
 
   const visit: Visit = {
-    kind,
-    person: hash(account ? `user:${account.user.id}` : `visitor:${visitor}`),
-    network: hash(`network:${networkOf(address)}`),
+    person: keyedHash(account ? `user:${account.user.id}` : `visitor:${visitor}`),
+    network: networkHash(req),
     signedIn: Boolean(account),
+    left,
     siteSince: plan?.renewsOn ? billingMonthStart(plan.renewsOn) : new Date(Date.now() - 31 * DAY_MS).toISOString(),
     siteLimit: plan && plan.searchesLeft <= LOOKUPS_KEPT_FOR_ALERTS ? 0 : SITE_LOOKUPS_PER_MONTH,
     siteResetsAt: plan?.renewsOn && `${plan.renewsOn}T00:00:00.000Z`,
@@ -107,6 +94,9 @@ export async function limitsFor(req: NextRequest, kind: Kind): Promise<Limits> {
     },
   };
 }
+
+/** The visitor closed the page or started another search. */
+export class VisitorLeftError extends Error {}
 
 interface CountedLookup {
   /** The provider replied. `createdAt` tells a new search from a saved reply, which was free. */
@@ -122,9 +112,11 @@ interface CountedLookup {
 export async function countLookup(lookup: unknown): Promise<CountedLookup | null> {
   const visit = visits.getStore();
   if (!visit) return null;
+  // Checked before each lookup: ones already sent are paid for, so they finish and are saved.
+  if (visit.left?.aborted) throw new VisitorLeftError('the visitor left, so this lookup was not made');
 
   // Each deployment environment saves its own replies.
-  const key = hash(JSON.stringify([lookup, process.env.VERCEL_PROJECT_ID, process.env.VERCEL_ENV]));
+  const key = keyedHash(JSON.stringify([lookup, process.env.VERCEL_PROJECT_ID, process.env.VERCEL_ENV]));
   const startedAt = Date.now();
   const claim = await claimLookup(visit, key);
   if (!claim) return null;
@@ -160,11 +152,10 @@ interface Claim {
 }
 
 async function claimLookup(visit: Visit, key: string, force = false): Promise<Claim | null> {
-  const perDay = visit.kind === 'homepage' ? HOMEPAGE_LOOKUPS_PER_DAY
-    : visit.signedIn ? SIGNED_IN_LOOKUPS_PER_DAY : VISITOR_LOOKUPS_PER_DAY;
+  const perDay = visit.signedIn ? SIGNED_IN_LOOKUPS_PER_DAY : VISITOR_LOOKUPS_PER_DAY;
   const rows = await callDatabase<Claim[]>('claim_paid_lookup', {
     p_key: key,
-    p_kind: visit.kind,
+    p_kind: KIND,
     p_person: visit.person,
     p_network: visit.network,
     p_person_limit: perDay,

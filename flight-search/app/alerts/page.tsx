@@ -2,14 +2,15 @@
 
 import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import { Mail } from 'lucide-react';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
 import { OriginInput } from '@/components/search/OriginInput';
 import { DestinationInput } from '@/components/search/DestinationInput';
 import { DateFlexibilityPicker, flexibilityLabel } from '@/components/search/DateFlexibilityPicker';
 import { TripLengthPicker } from '@/components/search/TripLengthPicker';
+import { CheckInbox } from '@/components/auth/CheckInbox';
+import { SignupForm } from '@/components/auth/SignupForm';
+import { authHeader } from '@/lib/supabase/auth-header';
 import { useAuth } from '@/lib/auth-context';
 import { signIn } from '@/lib/supabase/auth';
 import type { SearchParams } from '@/types/search';
@@ -39,9 +40,9 @@ function AlertsContent() {
   // ── Auth state ────────────────────────────────────────────────────────────
   const [step, setStep] = useState<Step>('form');
   const [authMode, setAuthMode] = useState<AuthMode>('signup');
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [alertSaved, setAlertSaved] = useState(false);
   const [authStatus, setAuthStatus] = useState<Status>('idle');
   const [authError, setAuthError] = useState('');
 
@@ -65,70 +66,38 @@ function AlertsContent() {
     setStep('auth');
   }
 
-  // ── Step 2: save alert after auth ─────────────────────────────────────────
-  async function saveAlert(userId: string, userEmail: string) {
-    const res = await fetch('/api/alerts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: userEmail,
-        origin,
-        originName,
-        destination,
-        maxPrice: Number(maxPrice),
-        userId,
-        flexibility,
-        customDateStart: flexibility === 'custom' ? customDateStart : undefined,
-        customDateEnd: flexibility === 'custom' ? customDateEnd : undefined,
-        tripDays,
-      }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Could not save alert');
-    }
-  }
+  const alert = {
+    origin,
+    originName,
+    destination,
+    maxPrice: Number(maxPrice),
+    flexibility,
+    customDateStart: flexibility === 'custom' ? customDateStart : undefined,
+    customDateEnd: flexibility === 'custom' ? customDateEnd : undefined,
+    tripDays,
+  };
 
+  // ── Step 2: sign in and save the alert. Signing up saves it along with the account. ──
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     setAuthStatus('submitting');
     setAuthError('');
     try {
-      const data = await signIn(email, password);
-      const userId = data.user?.id;
-      if (!userId) throw new Error('Sign in failed');
-      await saveAlert(userId, email);
+      await signIn(email, password);
+      const res = await fetch('/api/alerts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...await authHeader() },
+        body: JSON.stringify(alert),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'We couldn’t save your alert. Please try again.');
+      setAuthStatus('idle');
       setStep('success');
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Something went wrong');
+      const unconfirmed = (err as { code?: string }).code === 'email_not_confirmed';
+      setAuthError(unconfirmed
+        ? 'Confirm your email first. Open the link we sent you, or sign in from the menu to get a new one.'
+        : err instanceof Error ? err.message : 'Something went wrong');
       setAuthStatus('error');
-    } finally {
-      if (authStatus !== 'error') setAuthStatus('idle');
-    }
-  }
-
-  async function handleSignUp(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthStatus('submitting');
-    setAuthError('');
-    try {
-      const signupRes = await fetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name }),
-      });
-      if (!signupRes.ok) {
-        const data = await signupRes.json().catch(() => ({}));
-        throw new Error(data.error || 'Could not create account');
-      }
-      const { userId, pendingConfirmation } = await signupRes.json();
-      await saveAlert(userId, email);
-      setStep(pendingConfirmation ? 'pending' : 'success');
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Something went wrong');
-      setAuthStatus('error');
-    } finally {
-      if (authStatus !== 'error') setAuthStatus('idle');
     }
   }
 
@@ -265,31 +234,12 @@ function AlertsContent() {
                     </p>
 
                     {authMode === 'signup' ? (
-                      <form onSubmit={handleSignUp} className="space-y-4">
-                        <div>
-                          <label className="label">Name</label>
-                          <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Smith" className="field" />
-                        </div>
-                        <div>
-                          <label className="label">Email</label>
-                          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="field" />
-                        </div>
-                        <div>
-                          <label className="label">Password</label>
-                          <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" className="field" />
-                        </div>
-                        {authError && <p className="text-sm font-medium text-red-700">{authError}</p>}
-                        <p className="text-[13px] leading-5 text-slate-600">
-                          By creating an account you agree to our <Link href="/terms" target="_blank" className="link">terms</Link>. Our <Link href="/privacy" target="_blank" className="link">privacy page</Link> says what we collect.
-                        </p>
-                        <button
-                          type="submit"
-                          disabled={authStatus === 'submitting'}
-                          className="btn btn-primary w-full"
-                        >
-                          {authStatus === 'submitting' ? 'Creating account…' : 'Create account & save alert'}
-                        </button>
-                      </form>
+                      <SignupForm
+                        submitLabel="Create account & save alert"
+                        alert={alert}
+                        next="/account/alerts"
+                        onDone={(done) => { setEmail(done.email); setAlertSaved(done.alertSaved); setStep('pending'); }}
+                      />
                     ) : (
                       <form onSubmit={handleSignIn} className="space-y-4">
                         <div>
@@ -317,28 +267,11 @@ function AlertsContent() {
 
             {/* ── Step 3: Pending email confirmation ───────────────────── */}
             {step === 'pending' && (
-              <div
-                key="pending"
-                className="panel p-6 md:p-8 text-center"
-              >
-                <div className="w-14 h-14 rounded-full bg-brand/10 flex items-center justify-center mx-auto mb-5">
-                  <Mail className="w-7 h-7 text-brand" strokeWidth={1.75} />
-                </div>
-                <h2 className="text-xl font-bold text-slate-900 mb-2">Check your inbox</h2>
-                <p className="text-[15px] text-slate-600">
-                  We sent a confirmation link to{' '}
-                  <span className="font-medium text-slate-700">{email}</span>.
-                </p>
-                <p className="text-slate-600 text-xs mt-1 mb-6">
-                  Click the link in the email to confirm your account. Your alert is already saved.
-                </p>
-                <a
-                  href="/login"
-                  className="btn btn-secondary"
-                >
-                  Go to sign in
-                </a>
-              </div>
+              <CheckInbox email={email} next="/account/alerts">
+                {alertSaved
+                  ? 'Your alert is saved, and starts once you open that link.'
+                  : 'Open it to finish creating your account. We couldn’t save your alert, so please add it again after that.'}
+              </CheckInbox>
             )}
 
             {/* ── Step 4: Success ───────────────────────────────────────── */}
@@ -367,7 +300,7 @@ function AlertsContent() {
                     My account
                   </button>
                   <button
-                    onClick={() => { setStep('form'); setOrigin(''); setOriginName(''); setDestination(''); setDestinationLabel(''); setMaxPrice(''); setFlexibility('anytime'); setTripDays(7); setName(''); setEmail(''); setPassword(''); }}
+                    onClick={() => { setStep('form'); setOrigin(''); setOriginName(''); setDestination(''); setDestinationLabel(''); setMaxPrice(''); setFlexibility('anytime'); setTripDays(7); setEmail(''); setPassword(''); }}
                     className="btn btn-secondary"
                   >
                     Add another alert

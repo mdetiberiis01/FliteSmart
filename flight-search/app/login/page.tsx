@@ -3,6 +3,8 @@
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ResendLink } from '@/components/auth/ResendLink';
+import { nextPath } from '@/lib/auth/next-path';
 import { signIn } from '@/lib/supabase/auth';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
@@ -10,23 +12,24 @@ import { Footer } from '@/components/ui/Footer';
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const confirmed = searchParams.get('confirmed') === 'true';
+  const next = nextPath(searchParams.get('next'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setUnconfirmed(false);
     setLoading(true);
     try {
       await signIn(email, password);
-      // Only paths on this site: "//host" and full URLs would send people elsewhere.
-      const next = searchParams.get('next') ?? '';
-      router.push(/^\/[a-z]/i.test(next) ? next : '/account');
+      router.push(next);
     } catch (err) {
+      setUnconfirmed((err as { code?: string }).code === 'email_not_confirmed');
       setError(err instanceof Error ? err.message : 'Invalid email or password');
       setLoading(false);
     }
@@ -34,15 +37,6 @@ function LoginForm() {
 
   return (
     <div className="max-w-md mx-auto">
-      {confirmed && (
-        <div className="mb-6 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
-            <path d="M20 6L9 17l-5-5" />
-          </svg>
-          Email confirmed! You can now sign in.
-        </div>
-      )}
-
       <div className="mb-6">
         <h1 className="text-2xl md:text-3xl font-bold text-navy tracking-tight mb-1.5">Sign in</h1>
         <p className="text-[15px] text-slate-600">Manage your price alerts and saved flights.</p>
@@ -78,7 +72,7 @@ function LoginForm() {
             />
           </div>
 
-          {error && <p className="text-sm font-medium text-red-700">{error}</p>}
+          {error && !unconfirmed && <p className="text-sm font-medium text-red-700">{error}</p>}
 
           <button
             type="submit"
@@ -89,9 +83,16 @@ function LoginForm() {
           </button>
         </form>
 
+        {unconfirmed && (
+          <div className="mt-6 border-t border-slate-200 pt-6">
+            <p className="mb-3 text-sm text-slate-700">You need to confirm your email before you can sign in. Open the link we sent you, or get a new one.</p>
+            <ResendLink key={email} email={email} next={next} />
+          </div>
+        )}
+
         <p className="mt-6 text-center text-sm text-slate-600">
           Don&apos;t have an account?{' '}
-          <Link href="/alerts" className="text-slate-900 underline underline-offset-2">
+          <Link href={`/signup?${new URLSearchParams({ next })}`} className="text-slate-900 underline underline-offset-2">
             Sign up
           </Link>
         </p>

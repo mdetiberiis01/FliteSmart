@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "app/api/search/stream/route.ts": { "supportsCancellation": true }
+  },
   "crons": [
     {
       "path": "/api/alerts/check",

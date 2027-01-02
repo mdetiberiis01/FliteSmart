@@ -10,7 +10,8 @@ import { getUserAlerts, deactivateAlert, deleteAlert, reactivateAlert, UserAlert
 import { AccountShell } from '@/components/account/AccountShell';
 import { flexibilityLabel } from '@/components/search/DateFlexibilityPicker';
 import { tripLengthLabel } from '@/components/search/TripLengthPicker';
-import { datesHavePassed } from '@/lib/alerts/rules';
+import { datesHavePassed, lastCheckFailed } from '@/lib/alerts/rules';
+import { MAX_ALERTS_PER_PERSON } from '@/lib/search/search-budget';
 import { formatPrice } from '@/lib/utils/format-price';
 
 export default function AlertsPage() {
@@ -46,11 +47,18 @@ export default function AlertsPage() {
   const setActive = (id: string, is_active: boolean) => (list: UserAlert[]) =>
     list.map((a) => (a.id === id ? { ...a, is_active } : a));
   const handleDeactivate = (id: string) => change(() => deactivateAlert(id), setActive(id, false), 'Alert paused');
-  const handleReactivate = (id: string) => change(() => reactivateAlert(id), setActive(id, true), 'Alert resumed');
   const handleDelete = (id: string) => change(() => deleteAlert(id), (list) => list.filter((a) => a.id !== id), 'Alert deleted');
 
   const active = alerts.filter((a) => a.is_active);
   const paused = alerts.filter((a) => !a.is_active);
+
+  function handleReactivate(id: string) {
+    if (active.length >= MAX_ALERTS_PER_PERSON) {
+      toast.error(`You can have ${MAX_ALERTS_PER_PERSON} active alerts at a time. Pause or delete one first.`);
+      return;
+    }
+    change(() => reactivateAlert(id), setActive(id, true), 'Alert resumed');
+  }
 
   return (
     <AccountShell
@@ -144,6 +152,10 @@ function AlertCard({
     alert.last_seen_price ? `best price ${formatPrice(Number(alert.last_seen_price))}` : null,
     alert.last_alerted_at ? `last emailed ${day(alert.last_alerted_at)}` : null,
   ].filter(Boolean).join(' · ');
+  const attempted = alert.last_attempted_at ? new Date(alert.last_attempted_at) : null;
+  const failed = attempted && alert.is_active && lastCheckFailed(alert)
+    ? `Couldn’t check ${attempted.toDateString() === new Date().toDateString() ? 'today' : `on ${day(alert.last_attempted_at!)}`}. We’ll try again soon.`
+    : null;
   const actionClass = 'btn btn-secondary btn-sm';
 
   return (
@@ -155,8 +167,11 @@ function AlertCard({
         <p className="mt-0.5 text-sm text-slate-700">{trip}</p>
         {passed ? (
           <p className="mt-0.5 text-sm font-medium text-amber-800">These dates have passed. Edit the alert to choose new ones.</p>
-        ) : activity && (
-          <p className="mt-0.5 text-sm text-slate-600">{activity}</p>
+        ) : (
+          <>
+            {failed && <p className="mt-0.5 text-sm font-medium text-amber-800">{failed}</p>}
+            {activity && <p className="mt-0.5 text-sm text-slate-600">{activity}</p>}
+          </>
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">

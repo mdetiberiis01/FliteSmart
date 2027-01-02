@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { findAviasalesFares } from '@/lib/aviasales/flight-search';
-import { searchFlights, type FlightResult } from '@/lib/serpapi/flight-search';
 import { isMockMode } from '@/lib/search/orchestrator';
-import { FoundFare, saveRouteFares } from '@/lib/supabase/route-fares';
-import { limitsFor } from '@/lib/search/lookup-limits';
-import { TRENDING_REUSE_SECONDS } from '@/lib/search/search-budget';
+import { getSavedFares } from '@/lib/supabase/route-fares';
 import { DEFAULT_ORIGIN, guessOrigin } from '@/lib/geo/guess-origin';
 import { getAirportInfo } from '@/lib/geo/airport-lookup';
 import type { PhotoCity } from '@/lib/city-photos';
@@ -18,7 +15,6 @@ export interface TrendingFlight {
   destinationCode?: string; // airport the fare is for
   price: number;
   tag?: string;
-  bookingUrl?: string;
   segments?: FlightSegment[];
   aviasalesTicket?: string;
   departureDate?: string;
@@ -39,7 +35,6 @@ const POPULAR_DESTINATIONS: { iata: string; city: PhotoCity; country: string; ta
 ];
 
 // How many weeks out each destination is priced, varied so the cards show different dates.
-// One date each keeps a homepage visit from a new airport to 10 paid searches.
 const DEST_WEEKS_OUT: Record<string, number> = {
   NRT: 5, DPS: 6, CDG: 4, BCN: 7, LHR: 8, DXB: 6, ICN: 10, SIN: 7, HKT: 9, SYD: 8,
 };
@@ -68,7 +63,9 @@ function buildMockTrending(): TrendingFlight[] {
   });
 }
 
-function toCard(origin: string, dest: (typeof POPULAR_DESTINATIONS)[number], fare: FlightResult): TrendingFlight {
+type Fare = Pick<TrendingFlight, 'price' | 'segments' | 'aviasalesTicket' | 'departureDate' | 'returnDate'>;
+
+function toCard(origin: string, dest: (typeof POPULAR_DESTINATIONS)[number], fare: Fare): TrendingFlight {
   return {
     city: dest.city,
     country: dest.country,
@@ -77,7 +74,6 @@ function toCard(origin: string, dest: (typeof POPULAR_DESTINATIONS)[number], far
     destinationCode: dest.iata,
     price: fare.price,
     tag: dest.tag,
-    bookingUrl: fare.bookingUrl,
     segments: fare.segments,
     aviasalesTicket: fare.aviasalesTicket,
     departureDate: fare.departureDate,
@@ -97,16 +93,34 @@ function withNextMonth(month: string): string[] {
   return [month, new Date(Date.UTC(year, m, 1)).toISOString().slice(0, 7)];
 }
 
+const SAVED_FARE_DAYS = 7;
+
+/** One-week trips that earlier searches found in the last few days, cheapest first. */
+async function findSavedFares(origin: string, earliest: string): Promise<Map<string, Fare>> {
+  const seenSince = Date.now() - SAVED_FARE_DAYS * 86_400_000;
+  const cheapest = new Map<string, Fare>();
+  try {
+    for (const fare of await getSavedFares(origin, POPULAR_DESTINATIONS.map((dest) => dest.iata))) {
+      if (cheapest.has(fare.destination) || fare.departureDate < earliest || Date.parse(fare.observedAt) < seenSince) continue;
+      if (fare.returnDate === addDays(new Date(fare.departureDate), 7)) cheapest.set(fare.destination, fare);
+    }
+  } catch (err) {
+    console.error('[trending] no saved fares:', (err as Error).message);
+  }
+  return cheapest;
+}
+
 /**
- * Fares for a visitor who hasn't said where they fly from. Uses Aviasales only, which is
- * free, because this runs on every first visit. Cities keep their usual order.
+ * Fares for the homepage. Nothing here may cost money, because this runs on every visit: prices
+ * come from Aviasales, which is free, or from searches that were already paid for. Cities keep
+ * their usual order, and ones without a price are left out.
  */
 async function findFreeFares(origin: string): Promise<TrendingFlight[]> {
-  const key = `free:${origin}`;
-  const hit = cache.get(key);
+  const hit = cache.get(origin);
   if (hit && Date.now() - hit.ts < CACHE_TTL) return hit.destinations;
 
   const earliest = addDays(new Date(), 3);
+  const saved = findSavedFares(origin, earliest);
   const fares = await Promise.all(
     POPULAR_DESTINATIONS.filter((dest) => dest.iata !== origin).map(async (dest) => {
       const target = addDays(new Date(), (DEST_WEEKS_OUT[dest.iata] ?? 6) * 7).slice(0, 7);
@@ -116,11 +130,12 @@ async function findFreeFares(origin: string): Promise<TrendingFlight[]> {
           .sort((a, b) => a.price - b.price)[0];
         if (best) return toCard(origin, dest, best);
       }
-      return null;
+      const known = (await saved).get(dest.iata);
+      return known ? toCard(origin, dest, known) : null;
     })
   );
-  const destinations = fares.filter((fare) => fare !== null).slice(0, 6);
-  if (destinations.length >= MIN_CARDS) cache.set(key, { ts: Date.now(), destinations });
+  const destinations = fares.filter((fare) => fare !== null);
+  if (destinations.length >= MIN_CARDS) cache.set(origin, { ts: Date.now(), destinations });
   return destinations;
 }
 
@@ -131,7 +146,7 @@ async function respondWithGuess(request: NextRequest) {
     origin = DEFAULT_ORIGIN;
     destinations = await findFreeFares(origin);
   }
-  return NextResponse.json({ originName: getAirportInfo(origin).city, destinations });
+  return NextResponse.json({ originName: getAirportInfo(origin).city, destinations: destinations.slice(0, 6) });
 }
 
 export async function GET(request: NextRequest) {
@@ -143,50 +158,6 @@ export async function GET(request: NextRequest) {
   if (!origin) return respondWithGuess(request);
   if (!/^[A-Z]{3}$/.test(origin)) return NextResponse.json({ destinations: [] });
 
-  const hit = cache.get(origin);
-  if (hit && Date.now() - hit.ts < CACHE_TTL) {
-    return NextResponse.json({ destinations: hit.destinations });
-  }
-
-  // Dates are counted from the start of a fixed 3-day block, not from today, so that
-  // the same lookups are reused for the whole block instead of being paid for daily.
-  const blockMs = TRENDING_REUSE_SECONDS * 1000;
-  const blockStart = new Date(Math.floor(Date.now() / blockMs) * blockMs);
-
-  const found: FoundFare[] = [];
-  const limits = await limitsFor(request, 'homepage');
-  const settled = await limits.run(() => Promise.allSettled(
-    POPULAR_DESTINATIONS.map(async (dest) => {
-      const dep = addDays(blockStart, (DEST_WEEKS_OUT[dest.iata] ?? 6) * 7);
-      const ret = addDays(new Date(dep), 7);
-      // Aviasales is free, so a paid lookup is only made when it has no fare that month.
-      const earliest = addDays(new Date(), 3);
-      let flights = (await findAviasalesFares(origin, dest.iata, dep.slice(0, 7), 7))
-        .filter((f) => f.departureDate >= earliest);
-      const fromGoogle = flights.length === 0;
-      if (fromGoogle) {
-        ({ flights } = await searchFlights(origin, dest.iata, dep, ret, 'economy', TRENDING_REUSE_SECONDS));
-      }
-      const best = flights.filter((f) => f.price > 0).sort((a, b) => a.price - b.price)[0];
-
-      if (!best) return null;
-      if (fromGoogle) found.push({ ...best, origin, destination: dest.iata });
-      return toCard(origin, dest, best);
-    })
-  ));
-
-  await saveRouteFares(found, 7);
-
-  const destinations = settled
-    .filter((r): r is PromiseFulfilledResult<TrendingFlight> => r.status === 'fulfilled' && r.value !== null)
-    .map((r) => r.value)
-    .sort((a, b) => a.price - b.price)
-    .slice(0, 6);
-
-  // No live fares: say so rather than show sample prices as if they were real.
-  if (destinations.length === 0) return NextResponse.json({ destinations: [] }, { headers: limits.headers });
-
-  // With a limit reached, some fares are missing for this visitor only.
-  if (!limits.reached()) cache.set(origin, { ts: Date.now(), destinations });
-  return NextResponse.json({ destinations }, { headers: limits.headers });
+  const destinations = [...await findFreeFares(origin)].sort((a, b) => a.price - b.price).slice(0, 6);
+  return NextResponse.json({ destinations });
 }

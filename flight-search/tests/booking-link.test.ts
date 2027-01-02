@@ -206,7 +206,7 @@ describe('price alert email', () => {
       historicalLow: null, avg12m: null, dealRating: 'good', dealPercent: null, priceHistory: [], dataSource: 'serpapi',
     };
     const alert = { id: 'alert-1', email: 'a@example.com', origin: 'JFK', origin_name: 'New York', destination: 'LHR', max_price: 450 };
-    await sendAlertEmail(alert, { kind: 'price', result });
+    await sendAlertEmail(alert, alert.email, { kind: 'price', result });
     return send.mock.calls[0][0].html as string;
   }
 

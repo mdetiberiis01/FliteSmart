@@ -1,13 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
 import { updatePassword } from '@/lib/supabase/auth';
 import { Nav } from '@/components/ui/Nav';
 import { Footer } from '@/components/ui/Footer';
 
 export default function ResetPasswordPage() {
   const router = useRouter();
+  // The link in the email signs the person in. Without that, it has expired or was already used.
+  const { user, loading: checking } = useAuth();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,7 +47,15 @@ export default function ResetPasswordPage() {
           </div>
 
           <div className="panel p-6 md:p-8">
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {checking ? (
+              <p role="status" className="text-[15px] text-slate-600">Checking your link…</p>
+            ) : !user ? (
+              <div>
+                <h2 className="mb-1 font-semibold text-slate-900">This link no longer works</h2>
+                <p className="mb-5 text-[15px] text-slate-600">It has expired or was already used. You can get a new one in a moment.</p>
+                <Link href="/forgot-password" className="btn btn-primary w-full">Send a new link</Link>
+              </div>
+            ) : <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="label">New password</label>
                 <input
@@ -76,7 +88,7 @@ export default function ResetPasswordPage() {
               >
                 {loading ? 'Updating…' : 'Update password'}
               </button>
-            </form>
+            </form>}
           </div>
         </div>
       </section>

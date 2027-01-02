@@ -22,6 +22,7 @@ const google = {
   search_metadata: { created_at: '2026-12-31 12:00:00 UTC' },
 };
 
+const getSavedFares = vi.fn(async (): Promise<object[]> => []);
 const saveRouteFares = vi.fn();
 const updatePriceSummary = vi.fn();
 const savePriceSnapshots = vi.fn();
@@ -54,7 +55,7 @@ beforeEach(() => {
   vi.stubEnv('AVIASALES_TOKEN', 'token');
   for (const method of ['log', 'warn', 'error'] as const) vi.spyOn(console, method).mockImplementation(() => {});
   vi.doMock('@/lib/supabase/price-cache', () => ({ savePriceSnapshots, updatePriceSummary }));
-  vi.doMock('@/lib/supabase/route-fares', () => ({ saveRouteFares }));
+  vi.doMock('@/lib/supabase/route-fares', () => ({ saveRouteFares, getSavedFares }));
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -166,15 +167,20 @@ describe('searching with both sites', () => {
   });
 });
 
-it('prices homepage cards from Aviasales first, and pays only for the rest', async () => {
+it('prices homepage cards from Aviasales, then saved fares, and never pays for one', async () => {
   serve([offer('2027-02-20')]);
+  const saved = (destination: string, extra = {}) => ({
+    origin: 'JFK', destination, departureDate: '2027-02-03', returnDate: '2027-02-10', price: 410, observedAt: '2026-12-29T12:00:00Z', ...extra,
+  });
+  getSavedFares.mockResolvedValueOnce([
+    saved('LHR', { price: 90 }), saved('CDG'), saved('BCN', { observedAt: '2026-12-10T12:00:00Z' }), saved('NRT', { returnDate: '2027-02-20' }),
+  ]);
   const { GET } = await import('@/app/api/trending-flights/route');
   const { NextRequest } = await import('next/server');
   const { destinations } = await (await GET(new NextRequest('http://x/api/trending-flights?origin=JFK'))).json();
-  const london = destinations.find((d: { city: string }) => d.city === 'London');
-  expect(london).toMatchObject({ price: 300, departureDate: '2027-02-20', aviasalesTicket: expect.stringContaining('JFKKEFLHR') });
-  expect(paid).toHaveLength(9);
-  expect(saveRouteFares.mock.calls[0][0]).toHaveLength(9);
+  expect(destinations.map((d: { city: string; price: number }) => [d.city, d.price])).toEqual([['London', 300], ['Paris', 410]]);
+  expect(destinations[0]).toMatchObject({ departureDate: '2027-02-20', aviasalesTicket: expect.stringContaining('JFKKEFLHR') });
+  expect(paid).toEqual([]);
 });
 
 describe('homepage cards before an airport is chosen', () => {

@@ -17,6 +17,7 @@ export interface UserAlert {
   is_active: boolean;
   last_checked_at?: string | null;
   last_seen_price?: number | null;
+  last_attempted_at?: string | null;
 }
 
 export async function getUserAlerts(): Promise<UserAlert[]> {
